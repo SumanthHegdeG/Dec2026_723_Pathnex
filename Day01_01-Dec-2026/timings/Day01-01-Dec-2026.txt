@@ -1,0 +1,11 @@
+
+Day 01  
+Timestamp: 11:30 AM
+
+### What I Learned
+- Understood Git and GitHub basics.
+- Learned to launch and connect to AWS EC2 using SSH.
+- Studied Git installation, configuration, SSH key setup, and repository cloning.
+- Reviewed the Git workflow: Branch → Commit → Push → Pull Request → Review → Merge.
+
+
