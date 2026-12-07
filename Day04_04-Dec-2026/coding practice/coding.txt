@@ -1,0 +1,155 @@
+# Day 04 – AWS EC2 SSH Access, Security Groups, Linux Users, sudo/wheel Privileges, sshd_config & Public vs. Private IP
+**Date:** 04 Dec 2026
+
+---
+
+## Detailed Technical Notes
+
+### 1. AWS EC2 Instance Launch, SSH Connection & Terminal Setup
+1. **Definition:**
+   - **Amazon EC2 (Elastic Compute Cloud):** AWS service that provides resizable Linux or Windows virtual servers in the cloud.
+   - **Key Pair (`.pem` file):** Cryptographic private/public key pair used to securely authenticate to an EC2 instance over SSH.
+2. **Explanation:** In class, an Amazon Linux EC2 instance was launched using an existing key pair (new users create a new key pair). Connection was established from a local terminal using the instance's Public IP address and the `.pem` key path.
+3. **Why it is used:** SSH with a `.pem` key provides encrypted remote administration of cloud servers without exposing passwords on the internet.
+4. **How it works:**
+   - AWS installs the public key on the EC2 instance for the default user (`ec2-user` on Amazon Linux).
+   - Your local SSH client presents the matching private key (`-i Downloads/path.pem`) to authenticate.
+   - The terminal prompt helps distinguish local vs. remote sessions (`ec2-user@...` indicates the EC2 server; local shows your local home/directory path).
+   - On Windows, **PowerShell** (or Windows Terminal) is recommended over legacy CMD for SSH commands. Pressing the **Up Arrow** key recalls previous commands without retyping.
+   - **Terminal Customization Tip:** On macOS, **iTerm2** combined with **Oh My Zsh** *(Technical Correction: transcribed as `oh-my-ssh`; the actual Zsh framework is `oh-my-zsh`)* adds color highlighting, current directory path display, and command execution duration.
+5. **Syntax and commands:**
+```bash
+# Connect to an Amazon Linux EC2 instance using a .pem key
+ssh -i ~/Downloads/path.pem ec2-user@<PUBLIC_IP>
+
+# Connect using password authentication (once enabled on the server)
+ssh pathnext@<PUBLIC_IP>
+```
+6. **Practical examples:**
+   - Running `ssh -i Downloads/path.pem ec2-user@15.252.76.137` connects directly from the local machine into the Amazon Linux EC2 instance.
+7. **Real-world DevOps applications:** Daily administration of cloud servers, bastion hosts, CI/CD runners, and troubleshooting live workloads.
+8. **Common mistakes:**
+   - Providing the wrong path to the `.pem` file (must point to the exact folder, such as `Downloads/path.pem`).
+   - Typing the wrong IP address or leaving extra double spaces in the SSH command.
+9. **Important points to remember:**
+   - There are 4 ways to connect to an EC2 instance (covered in detail in dedicated AWS EC2 sessions).
+   - Always check the prompt (`ec2-user@...` vs. local path) before running commands.
+
+---
+
+### 2. AWS Security Groups & SSH Troubleshooting
+1. **Definition:** A **Security Group** is a virtual stateful firewall in AWS that controls inbound (incoming) and outbound (outgoing) network traffic for an EC2 instance.
+2. **Explanation:** When SSH failed with `Operation timed out`, the first diagnostic step was checking the EC2 Security Group's **Inbound Rules**. SSH operates on **TCP Port 22**.
+3. **Why it is used:** Security Groups restrict who can reach your server over the internet, protecting servers from unauthorized scanning and brute-force attacks.
+4. **How it works:**
+   - **My IP:** Automatically adds your current public IPv4 address (`/32`), allowing only your network to connect. If your ISP assigns a new dynamic IP later, your old rule blocks you and SSH times out until updated.
+   - **Anywhere-IPv4 (`0.0.0.0/0`):** Opens the port to every IPv4 address on the internet. Used temporarily in class so all students could test SSH login simultaneously.
+   - **All traffic:** Allows all ports and protocols (demonstrated briefly during troubleshooting).
+   - **[Security Precaution]:** Never leave `All traffic` or `SSH (Port 22)` open to `0.0.0.0/0` in production environments. Restrict SSH to specific trusted IPs, VPNs, or AWS Systems Manager Session Manager.
+5. **Diagnostic Rule Demonstrated in Class:**
+   - **`Operation timed out` / `Connection timed out`:** Traffic is being dropped before reaching SSH — **check the Security Group inbound rules**, verify your current public IP hasn't changed, and confirm the EC2 Public IP has no typo.
+   - **`Permission denied`:** The Security Group allowed your connection through to the SSH daemon, so the problem is **authentication** (wrong password, disabled `PasswordAuthentication`, or missing key).
+6. **Real-world DevOps applications:** Isolating web tiers, application tiers, and database tiers so only authorized ports and source IPs/Security Groups can communicate.
+7. **Common mistakes:**
+   - Forgetting to update the `My IP` rule after your home broadband/mobile hotspot IP changes.
+   - Debugging Linux SSH configs when the actual blocker is a closed Security Group rule causing a timeout.
+
+---
+
+### 3. Linux User Creation & Password Management (`useradd`, `passwd`, `id`)
+1. **Definition:**
+   - `useradd`: Creates a new local Linux user account.
+   - `passwd`: Sets or changes a user account's password.
+   - `id`: Displays a user's UID (User ID), GID (Primary Group ID), and all supplementary groups.
+2. **Explanation:** In class, new users (`pathnext` and later `neeraj`) were created on Amazon Linux, passwords were assigned, and account existence/group memberships were verified using `id`.
+3. **Why it is used:** Sharing a single root or `ec2-user` account across a team is insecure and removes accountability. Every team member or service should have its own user account with controlled permissions.
+4. **How it works:**
+   - Creating a user modifies system files like `/etc/passwd`, `/etc/shadow`, and `/etc/group`, which require root (`sudo`) privileges.
+   - Without `sudo`, `useradd` fails with `Permission denied` / `Cannot lock /etc/passwd; try again later.`
+5. **Syntax and commands:**
+```bash
+# Create a new user (requires sudo unless already root)
+sudo useradd pathnext
+
+# Set a password for an existing user
+sudo passwd pathnext
+
+# Verify user exists and check UID/GID/group memberships
+id pathnext
+```
+6. **Practical examples:**
+   - `sudo useradd pathnext` creates the `pathnext` account.
+   - `sudo passwd pathnext` prompts interactively to enter and confirm the new password (minimum 8 characters recommended; shorter passwords trigger a warning).
+   - `id pathnext` displays output such as `uid=1001(pathnext) gid=1001(pathnext) groups=1001(pathnext)`.
+7. **Real-world DevOps applications:** Provisioning individual accounts for developers/operators, creating dedicated service accounts for applications (e.g., `nginx`, `jenkins`, `tomcat`), and auditing user permissions.
+8. **Common mistakes (intentionally demonstrated in class):**
+   - Running `useradd pathnext` without `sudo` -> `Permission denied`.
+   - Running `passwd pathnext` without `sudo` -> `Only root can specify a user name.`
+   - Passing the **password** as the argument (`sudo passwd 12345678`) instead of the **username** -> `Unknown user name`. Always pass an **existing username** to `sudo passwd`.
+9. **Important points to remember:**
+   - The user must exist before you can set a password with `sudo passwd <username>`.
+   - Always use strong passwords in real environments (simple passwords like `12345678` are strictly for temporary classroom labs).
+
+---
+
+### 4. Linux Privileges: `sudo`, `su`, `sudo -i`, Sudoers & the `wheel` Group
+1. **Definition:**
+   - **`sudo` (Superuser Do):** Allows an authorized regular user to execute a command with root (administrator) privileges.
+   - **`su` (Switch User):** Switches the current session to another user account (typically prompting for the target user's password).
+   - **`sudo -i`:** Opens an interactive root login shell (`root@...`) so subsequent commands run directly as root.
+   - **`sudoers` / `wheel` Group:** The authorization mechanism defining which users are permitted to use `sudo`.
+2. **Explanation (Class Analogy):**
+   - A normal Linux user is like a regular student or common citizen.
+   - Being added to the **sudoers list** (or `wheel` group) is like becoming an **MP (Member of Parliament)** or **class monitor**.
+   - Running **`sudo`** is like temporarily exercising **Prime Minister (PM)** authority to perform an administrative task, then returning to normal status immediately afterward.
+   - **"With great power comes great responsibility":** Sudo users can modify or destroy almost anything on the server, so sudo privileges are granted only to selected, trusted users.
+3. **Why it is used:** Running permanently as `root` is risky. `sudo` enforces the principle of least privilege, logs who ran what command, and lets administrators revoke elevated rights without deleting the user.
+4. **How it works:**
+   - When a user runs `sudo <command>`, Linux checks `/etc/sudoers` (edited safely via `sudo visudo`) and privileged group membership.
+   - If the user is not authorized, Linux blocks execution with: `<username> is not in the sudoers file.`
+   - **Distribution Difference:**
+     - **Amazon Linux / RHEL / CentOS / Rocky Linux:** Privileged sudo group is **`wheel`**.
+     - **Ubuntu / Debian:** Privileged sudo group is **`sudo`**.
+   - Adding a user to a group requires an account that **already has sudo/root privileges** (such as `ec2-user`).
+   - After running `sudo usermod -aG wheel <username>`, the user **must log out (`exit`) and log back in** so their shell session loads the new group membership.
+5. **Syntax and commands:**
+```bash
+# Run a single command with root privileges
+sudo ls -la
+
+# Switch to an interactive root shell
+sudo -i
+
+# Switch to another user account
+su - pathnext
+
+# Add an existing user to the wheel group (Amazon Linux / RHEL)
+sudo usermod -aG wheel pathnext
+
+# Add an existing user to the sudo group (Ubuntu / Debian)
+sudo usermod -aG sudo pathnext
+
+# Verify the user is now in the wheel group
+id pathnext
+
+# Safely view/edit the sudoers file
+sudo visudo
+```
+6. **Practical examples:**
+   - Running `sudo usermod -aG sudo pathnext` on Amazon Linux produced `usermod: group 'sudo' does not exist`. Switching to `sudo usermod -aG wheel pathnext` succeeded.
+   - Running `id pathnext` confirmed `10(wheel)` in the user's groups.
+   - After `pathnext` logged out and logged back in, `sudo ls -la` succeeded after entering `pathnext`'s password.
+7. **Real-world DevOps applications:** Granting controlled administrative access to DevOps engineers, configuring passwordless sudo for CI/CD automation users (like `ansible` or `jenkins`), and auditing privilege escalations.
+8. **Common mistakes:**
+   - Trying to run `sudo usermod -aG wheel pathnext` from the non-sudo `pathnext` session itself instead of from `ec2-user` (or `root`).
+   - Using group `sudo` on Amazon Linux/RHEL (where it is `wheel`).
+   - Forgetting to **log out and log back in** after adding a user to `wheel`, then wondering why `sudo` still fails.
+   - Forgetting `-a` (append) in `usermod -aG` — omitting `-a` overwrites all existing supplementary groups!
+9. **Important points to remember:**
+   - `-aG` = **Append** (`-a`) to **Supplementary Group** (`-G`).
+   - Amazon Linux = `wheel` group; Ubuntu = `sudo` group.
+   - Always re-login after changing group memberships.
+
+---
+
+###
