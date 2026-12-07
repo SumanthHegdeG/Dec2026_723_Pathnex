@@ -1,0 +1,487 @@
+# Day 05 – Linux grep, CLI Option Syntax, System Information, Hostname Management & Runlevels
+**Date:** 05 December 2026
+**Course:** PathNex – DevOps Training
+
+---
+
+## Detailed Technical Notes
+
+### 1. Cloud VM Lifecycle & Transition to Terraform
+1. **Definition:** A Virtual Machine (VM) is a software-emulated computer running an operating system (such as Linux) on cloud infrastructure. Terraform is an Infrastructure as Code (IaC) tool used to automate creating and managing cloud infrastructure.
+2. **Explanation:** During class, the instructor created a Linux VM manually for the last time and noted that future VMs will be provisioned automatically using Terraform. The instructor also noticed that the previous day's VM was accidentally left running.
+3. **Why it is used:** Manual VM creation via cloud consoles is slow and error-prone when repeated daily. Terraform automates provisioning consistently. Stopping unused VMs prevents unnecessary cloud billing.
+4. **Real-world DevOps applications:** DevOps teams avoid manual "click-ops" in production and instead manage servers with Terraform, while enforcing shutdown schedules for non-production VMs to control cloud costs.
+5. **Common mistakes:** Forgetting to stop or terminate practice VMs after a session, leading to unexpected cloud charges.
+6. **Important points to remember:** Always verify your cloud console at the end of a lab session to confirm practice instances are stopped or terminated.
+
+---
+
+### 2. SSH Login Metadata & System Banners
+1. **Definition:**
+   - **Login Banner:** A text message displayed to users when they connect to a Linux server via SSH or terminal.
+   - **Login Metadata:** Automated system messages showing the `Last login` timestamp, source IP address, and any failed login attempts since the previous login.
+2. **Explanation:** When connecting to the Linux server over SSH, the terminal displays a company/system banner along with the date, time, and IP address of the previous SSH session, plus how many failed login attempts occurred.
+3. **Why it is used:**
+   - Banners display company identity, environment warnings (e.g., Production vs. Staging), and legal unauthorized-access notices.
+   - `Last login` and failed login counts help engineers detect unauthorized access or brute-force login attempts immediately.
+4. **How it works:** The banner content is read from a system file whenever a user logs in.
+   - **[Additional Clarification]:** On Linux systems, post-login banners are typically stored in `/etc/motd` (Message of the Day) or generated dynamically via `/etc/update-motd.d/`, while pre-login SSH banners are stored in a file such as `/etc/issue.net` and enabled using the `Banner` directive inside `/etc/ssh/sshd_config`.
+5. **Real-world DevOps applications:** Security audits and compliance frameworks (like SOC 2 or ISO 27001) commonly require warning banners on all corporate Linux servers, and engineers check failed login notices for intrusion detection.
+6. **Important points to remember:**
+   - `Last login` shows the previous IP address and timestamp from which the user logged in (updated across reboots and new sessions).
+   - Unexpected failed login attempts can indicate automated SSH scanning or unauthorized access attempts.
+
+---
+
+### 3. Text Filtering with `grep` and Pipes (`|`)
+1. **Definition:** `grep` (Global Regular Expression Print) is a Linux command-line utility used to search for specific text patterns inside files or piped command output.
+2. **Explanation:** In class, `grep` was combined with `ls -la` using a pipe (`|`) to filter directory listings. By default, `grep` is case-sensitive and scans the **entire line** of text—not just filenames.
+3. **Why it is used:** Real-world Linux directories and log files contain hundreds or thousands of lines. `grep` quickly isolates matching lines or excludes unwanted noise.
+4. **How it works:**
+   - The pipe (`|`) sends the standard output (stdout) of one command (e.g., `ls -la`) directly into the standard input (stdin) of `grep`.
+   - `grep` evaluates each line against the given pattern(s) and prints matching lines (or non-matching lines if `-v` is used).
+5. **Syntax and commands:**
+```bash
+# Basic case-sensitive search from piped output
+ls -la | grep GPT
+
+# Case-insensitive search
+ls -la | grep -i GPT
+
+# Exclude (invert match) lines containing a pattern
+ls -la | grep -v GPT
+
+# Case-insensitive exclusion
+ls -la | grep -iv GPT
+
+# Exclude multiple patterns using -e
+ls -la | grep -iv -e GPT -e myfile -e test
+
+# Include only multiple patterns using -e (remove -v)
+ls -la | grep -i -e GPT -e myfile -e test
+
+# Extended Regular Expression search (grep -E or egrep)
+ls -la | grep -iE "GPT|myfile|test"
+ls -la | egrep -i "GPT|myfile|test"
+
+# Direct search inside a file
+grep -i "error" filename.txt
+```
+6. **Practical examples:**
+   - Running `ls -la | grep GPT` returns nothing if the file is named `Chatgpt` or `gpt`, because `grep` is case-sensitive. Adding `-i` (`ls -la | grep -i GPT`) finds it.
+   - Running `ls -la | grep -iv GPT` lists every item except lines containing `GPT` (any case).
+   - Running `ls -la | grep -iv -e GPT -e myfile -e test` excludes all three patterns; removing `-v` displays only those three matches.
+7. **Real-world DevOps applications:** Searching application logs for `ERROR` or `Exception`, filtering running processes (`ps aux | grep nginx`), excluding noisy health-check entries from logs (`grep -v "/health"`), and scanning configuration files.
+8. **Important differences:**
+   - **[Additional Clarification]:** In class, `-e` and `egrep` / `grep -E` were discussed back-to-back. Keep their exact roles clear:
+     - `grep -e pattern1 -e pattern2` lets you pass **multiple separate patterns** to standard `grep`.
+     - `grep -E "pattern1|pattern2"` (which is identical to `egrep "pattern1|pattern2"`) enables **Extended Regular Expressions (ERE)** so operators like `|` (OR) work directly without backslashes. Note that `egrep` is deprecated on newer Linux distributions in favor of `grep -E`, though both produce the same result.
+9. **Common mistakes:**
+   - **Filtering metadata unintentionally:** In class, running `ls -la | grep -iv -e GPT -e pathnext` hid almost every file except one owned by `root`. Because `ls -la` includes the owner/group username (`pathnext`) on every line, `grep` excluded every file owned by `pathnext`.
+   - Forgetting `-i` when unsure of capitalization, leading to empty search results.
+   - Forgetting to remove `-v` when switching from excluding items to including only specific items.
+10. **Important points to remember:**
+    - `grep` matches against the **entire line**, including permissions, owner, group, and timestamps when piped from `ls -la`.
+    - Most practical troubleshooting searches use `-i` to avoid missing mixed-case text.
+
+---
+
+### 4. Linux CLI Option Syntax: Single Hyphen (`-`) vs. Double Hyphen (`--`)
+1. **Definition:** Command-line options (flags) modify how a Linux command behaves. They come in two styles: short options prefixed with a single hyphen (`-`) and long options prefixed with a double hyphen (`--`).
+2. **Explanation:** When multiple letters follow a single hyphen (like `ls -lrth` or `grep -iv`), Linux reads each letter individually as a separate flag. When letters follow a double hyphen (like `--iv`), Linux reads the entire string as a single whole-word option name.
+3. **Why it is used:** Short options allow fast typing by combining flags (`-iv` instead of `-i -v`). Long options make scripts more readable and self-documenting (e.g., `--ignore-case`, `--invert-match`).
+4. **How it works:**
+   - `ls -lrth` breaks down into four separate short flags: `-l`, `-r`, `-t`, `-h`.
+   - `grep --iv` fails with an unrecognized option error because `grep` looks for one whole option literally named `iv`, which does not exist.
+5. **Syntax and commands:**
+```bash
+# Single hyphen: combines individual short flags
+ls -lrth
+ls -la | grep -iv GPT
+
+# Double hyphen: expects a full-word option name
+ls -la | grep --ignore-case --invert-match GPT
+
+# Invalid usage demonstrated in class (causes an error)
+ls -la | grep --iv GPT
+```
+6. **Practical examples:**
+   - `ls -lrth` lists files in long format (`-l`), reverse order (`-r`), sorted by modification time (`-t`), with human-readable sizes (`-h`).
+   - **[Technical Correction]:** During class, `-r` in `ls -lrth` was verbally described as "recursive." In `ls`, lowercase **`-r`** actually means **reverse order** (newest files appear at the bottom), whereas uppercase **`-R`** means **recursive** (listing subdirectories).
+7. **Real-world DevOps applications:** Using compact short flags (`ls -lrth`, `grep -iv`) during live terminal troubleshooting, and using explicit long flags (`--ignore-case`, `--recursive`) in production shell scripts and CI/CD pipelines for clarity.
+8. **Common mistakes:** Typing `--iv` or `--la` instead of `-iv` or `-la`, causing "unrecognized option" errors.
+9. **Important points to remember:**
+   - Single hyphen (`-`) = individual character flags (can usually be combined).
+   - Double hyphen (`--`) = whole-word flag.
+
+---
+
+### 5. System & User Identification (`uname`, `whoami`, `exit`, Local vs. Server)
+1. **Definition:**
+   - `uname`: Prints system and kernel information.
+   - `whoami`: Displays the effective username of the currently logged-in user.
+   - `exit`: Terminates the current shell or SSH session.
+2. **Explanation:** Beginners often get confused about whether their terminal is running commands on their local laptop or on a remote Linux server. Commands like `uname -a`, `whoami`, and reading the shell prompt (`username@hostname`) resolve this immediately.
+3. **Why it is used:** Running destructive commands (like shutdowns or deletions) on the wrong machine is dangerous. Checking OS, hostname, and user confirms exact context before executing commands.
+4. **How it works:**
+   - `uname -a` queries the OS kernel for kernel name, network hostname, kernel release, version, architecture, and OS name.
+   - On a Linux EC2 server, `uname` returns `Linux`.
+   - On a macOS laptop, `uname` returns `Darwin` (the Unix kernel/core OS beneath macOS).
+   - The terminal prompt follows `user@hostname`: the part before `@` is the current user (`whoami`), and the part after `@` is the machine's hostname or server IP.
+5. **Syntax and commands:**
+```bash
+# Show kernel/OS name (Linux vs Darwin)
+uname
+
+# Show all system and kernel information
+uname -a
+
+# Show current logged-in username
+whoami
+
+# Log out / close current SSH or shell session
+exit
+```
+6. **Practical examples:**
+   - Running `uname -a` on a Linux server outputs `Linux ...`, confirming you are on the remote server.
+   - Running `uname -a` on a MacBook outputs `Darwin ...`, confirming you are on your local laptop.
+   - Running `exit` closes the SSH session and returns you to your local terminal.
+7. **Real-world DevOps applications:** Verifying OS/kernel versions before installing packages, checking CPU architecture (`x86_64` vs `aarch64`/`arm64`) for Docker images or binaries, and confirming environment identity before maintenance.
+8. **Common mistakes:** Assuming a terminal is still connected to the remote server after an SSH drop or `exit`, then accidentally running server commands on a local laptop.
+9. **Important points to remember:**
+   - `uname -a` is one of the most frequently used commands in Linux administration and interviews.
+   - `Darwin` = macOS; `Linux` = Linux server/VM.
+
+---
+
+### 6. Hostname Management & Local Resolution (`hostname`, `hostnamectl`, `/etc/hostname`, `/etc/hosts`)
+1. **Definition:**
+   - **Hostname:** The human-readable label assigned to a computer or server on a network.
+   - **`hostnamectl`:** A systemd utility used to inspect and permanently change the system hostname.
+   - **`/etc/hostname`:** The system file that stores the static hostname persistently across reboots.
+   - **`/etc/hosts`:** A local text file that maps IP addresses directly to hostnames without querying an external DNS server.
+2. **Explanation:** Cloud servers typically start with default hostnames (such as an IP-based name). Changing the hostname to a meaningful name (e.g., `pathnext` or `december`) makes server identification clear across multiple terminal tabs.
+3. **Why it is used:** When managing dozens of servers (web, database, Jenkins, Kubernetes nodes), clear hostnames prevent human error and simplify logging, monitoring, and cluster communication.
+4. **How it works:**
+   - Running `hostname` prints the current hostname.
+   - Running `sudo hostnamectl set-hostname <new-name>` updates the system hostname and writes it to `/etc/hostname`.
+   - The active shell prompt caches the old hostname, so you must log out (`exit`) and log back in (or open a new shell) to see the updated name in the prompt.
+   - Adding an IP-to-hostname entry in `/etc/hosts` ensures local services and tools can resolve the new hostname to its IP address.
+5. **Syntax and commands:**
+```bash
+# View current hostname
+hostname
+
+# View detailed hostname and OS metadata
+hostnamectl
+
+# Permanently change hostname (requires sudo)
+sudo hostnamectl set-hostname pathnext
+
+# Verify the hostname configuration file
+cat /etc/hostname
+
+# View or edit local IP-to-hostname mappings
+cat /etc/hosts
+sudo vim /etc/hosts
+```
+6. **Practical examples:**
+   - Changing hostname from the default IP-based name to `december`:
+     1. Run `sudo hostnamectl set-hostname december`.
+     2. Run `exit` and reconnect via SSH.
+     3. The prompt updates to `pathnext@december`.
+     4. Verify with `cat /etc/hostname` (displays `december`).
+   - Adding an entry in `/etc/hosts`:
+     ```text
+     127.0.0.1   localhost december
+     10.0.1.15   december
+     ```
+7. **Real-world DevOps applications:** Naming servers by role and environment (e.g., `prod-web-01`, `jenkins-master`, `k8s-worker-02`) and configuring `/etc/hosts` in private lab clusters or during DNS outages.
+8. **Common mistakes:**
+   - Thinking `hostnamectl` failed because the shell prompt did not change immediately (you must log out and log back in, or run `exec bash`).
+   - Changing `/etc/hostname` without updating `/etc/hosts`, which can trigger `sudo: unable to resolve host <hostname>` warnings.
+9. **Important points to remember:**
+   - `hostnamectl set-hostname` persists across reboots by updating `/etc/hostname`.
+   - Logging out (`exit`) and logging back in refreshes the prompt to display the new hostname.
+
+---
+
+### 7. Linux Runlevels & Power States (`init 0` and `init 6`)
+1. **Definition:** A **runlevel** is a predefined operating state of a Linux system that determines which system services are running (such as halt/shutdown, single-user mode, multi-user mode, or reboot).
+2. **Explanation:** The `init` command switches the system between runlevels. In class, the two critical interview runlevels were demonstrated:
+   - **`init 0`**: Shuts down / powers off the system.
+   - **`init 6`**: Reboots / restarts the system.
+   - **[Additional Clarification]:** Modern Linux distributions (Ubuntu, RHEL, Amazon Linux 2/2023) use `systemd` targets (e.g., `poweroff.target` for runlevel 0 and `reboot.target` for runlevel 6), while retaining `init 0` and `init 6` for backward compatibility. Other classic runlevels include `1` (single-user/rescue), `3` (multi-user CLI), and `5` (multi-user GUI).
+3. **Why it is used:** Administrators need controlled ways to shut down servers for maintenance or reboot them after kernel updates and configuration changes.
+4. **How it works:**
+   - Running `init 0` as a normal user fails with `Access denied` because power control requires root privileges (`sudo init 0`).
+   - `sudo init 0` gracefully stops services and powers off the VM. On AWS/cloud platforms, the instance state transitions to **Stopped**.
+   - Once powered off (`init 0`), SSH is disconnected and you **cannot** run `init 6` to turn it back on—you must start the instance from the cloud console.
+   - `sudo init 6` gracefully shuts down services and automatically starts the server back up.
+5. **Syntax and commands:**
+```bash
+# Shut down / power off the Linux system
+sudo init 0
+
+# Reboot / restart the Linux system
+sudo init 6
+```
+6. **Practical examples:**
+   - Running `sudo init 0` on the EC2/cloud VM powered it off completely and closed the SSH connection.
+   - Starting the VM again from the cloud portal assigned a **new public IP address**, requiring SSH login with the updated IP.
+   - Running `sudo init 6` triggered a system reboot (`The system will reboot`).
+7. **Real-world DevOps applications:** Rebooting Linux servers after security/kernel patches (`sudo init 6` or `sudo reboot`), powering down idle servers cleanly (`sudo init 0`), and answering classic Linux administration interview questions on runlevels.
+8. **Common mistakes:**
+   - Running `init 0` without `sudo` and getting `Access denied`.
+   - Running `init 0` on a remote server and expecting to turn it back on via terminal commands (impossible once powered off—requires cloud console or physical access).
+   - Trying to SSH into the **old public IP** after stopping and starting a cloud VM without an Elastic/Static IP.
+   - Accidentally running `init 0` or `init 6` on a local machine or a live production server.
+9. **Important points to remember:**
+   - `init 0` = Shutdown / Power off.
+   - `init 6` = Reboot / Restart.
+   - Stopping (`init 0`) and starting a cloud VM usually changes its dynamic public IP address.
+
+---
+
+## Practical Commands Reference
+
+### 1. `grep` (Pattern Matching & Exclusion)
+```bash
+# Syntax
+grep [OPTIONS] "PATTERN" [FILE]
+command | grep [OPTIONS] "PATTERN"
+
+# Examples
+ls -la | grep -i GPT
+ls -la | grep -iv GPT
+ls -la | grep -iv -e GPT -e myfile -e test
+ls -la | grep -iE "GPT|myfile|test"
+```
+- **What it does:** Searches input lines for text matching a pattern.
+- **Arguments & Options:**
+  - `-i`: Ignore case sensitivity (matches uppercase and lowercase).
+  - `-v`: Invert match (excludes matching lines; displays everything else).
+  - `-e PATTERN`: Specify multiple search patterns.
+  - `-E`: Enable Extended Regular Expressions (equivalent to `egrep`).
+- **Precautions:** Always remember `grep` scans the entire line (including usernames/dates in `ls -la`), not only filenames.
+
+### 2. `ls -lrth` (Listing Files with Combined Short Flags)
+```bash
+# Syntax
+ls -lrth [DIRECTORY]
+
+# Example
+ls -lrth
+```
+- **What it does:** Lists files in long format, sorted oldest-to-newest (newest at the bottom), with readable file sizes.
+- **Arguments & Options:**
+  - `-l`: Long listing format (permissions, owner, size, date).
+  - `-r`: Reverse sort order *(Technical Correction: uppercase `-R` is recursive; lowercase `-r` is reverse)*.
+  - `-t`: Sort by modification time.
+  - `-h`: Human-readable file sizes (KB, MB, GB).
+- **Precautions:** Do not use double hyphen (`--lrth`); combined single-letter flags require a single hyphen (`-`).
+
+### 3. `uname` (System & Kernel Information)
+```bash
+# Syntax
+uname [OPTIONS]
+
+# Examples
+uname
+uname -a
+```
+- **What it does:** Prints operating system and kernel details.
+- **Arguments & Options:**
+  - `-a`: Prints all system information (kernel name, hostname, kernel release, kernel version, hardware architecture, OS).
+- **Precautions:** Read-only and safe to run anywhere; useful for verifying Linux (`Linux`) vs. macOS (`Darwin`).
+
+### 4. `whoami` and `exit`
+```bash
+# Syntax & Examples
+whoami
+exit
+```
+- **What it does:** `whoami` prints the current active username; `exit` closes the current shell/SSH session.
+- **Precautions:** Ensure background work is saved before running `exit`.
+
+### 5. `hostname` and `hostnamectl`
+```bash
+# Syntax
+hostname
+sudo hostnamectl set-hostname <new-hostname>
+
+# Examples
+hostname
+sudo hostnamectl set-hostname pathnext
+cat /etc/hostname
+cat /etc/hosts
+```
+- **What it does:** Displays or permanently sets the server hostname and inspects hostname configuration files.
+- **Arguments & Options:**
+  - `set-hostname <name>`: Sets the persistent static hostname in `/etc/hostname`.
+- **Precautions:** Requires `sudo`. Log out and log back in to see the change in your shell prompt, and update `/etc/hosts` if needed to avoid hostname resolution warnings.
+
+### 6. `init 0` and `init 6`
+```bash
+# Syntax & Examples
+sudo init 0   # Shutdown / Power off
+sudo init 6   # Reboot / Restart
+```
+- **What it does:** Changes the system runlevel to halt/power off (`0`) or reboot (`6`).
+- **Arguments & Options:**
+  - `0`: Runlevel 0 (Halt / Power off).
+  - `6`: Runlevel 6 (Reboot).
+- **Precautions:** Always double-check `hostname` and `uname` before running `init 0` or `init 6`. Requires `sudo`. After `sudo init 0` on a cloud VM, you must start the VM manually from the cloud console and check for a new public IP.
+
+---
+
+## Comparisons
+
+### 1. Single Hyphen (`-`) vs. Double Hyphen (`--`) Options
+| Feature | Single Hyphen (`-`) | Double Hyphen (`--`) |
+| :--- | :--- | :--- |
+| **Type** | Short option(s) | Long option |
+| **How Linux reads it** | Reads each letter individually as a separate flag | Reads the entire string as one whole word |
+| **Can flags be combined?** | Yes (e.g., `-lrth`, `-iv`) | No (each word needs its own `--`) |
+| **Example** | `grep -iv GPT` | `grep --ignore-case --invert-match GPT` |
+| **Common Error** | Using a word after single `-` | Combining short flags after `--` (e.g., `--iv`) |
+
+### 2. `grep` Options & Variants
+| Command / Option | Purpose | Example |
+| :--- | :--- | :--- |
+| `grep` (default) | Case-sensitive exact pattern match | `ls -la \| grep GPT` |
+| `grep -i` | Case-insensitive match | `ls -la \| grep -i GPT` |
+| `grep -v` | Exclude lines matching the pattern | `ls -la \| grep -v GPT` |
+| `grep -iv` | Case-insensitive exclusion | `ls -la \| grep -iv GPT` |
+| `grep -e` | Match multiple separate patterns | `ls -la \| grep -i -e GPT -e test` |
+| `grep -E` / `egrep` | Extended Regex (supports `\|` OR directly) | `ls -la \| grep -iE "GPT\|test"` |
+
+### 3. `init 0` vs. `init 6`
+| Feature | `sudo init 0` | `sudo init 6` |
+| :--- | :--- | :--- |
+| **Runlevel** | Runlevel 0 | Runlevel 6 |
+| **Action** | Shutdown / Power off | Reboot / Restart |
+| **Cloud VM State** | Stops the instance (stays off) | Restarts the instance automatically |
+| **Can you reconnect automatically?** | No (must start VM from cloud console first) | Yes (after reboot completes, usually 30–60s) |
+| **Dynamic Public IP Impact** | Usually changes after stopping & starting | Usually stays the same during an in-OS reboot |
+
+### 4. `/etc/hostname` vs. `/etc/hosts`
+| File | Primary Role | Typical Content |
+| :--- | :--- | :--- |
+| `/etc/hostname` | Stores the server's own persistent hostname | `december` |
+| `/etc/hosts` | Maps IP addresses to hostnames locally | `127.0.0.1 localhost december` |
+
+### 5. Local macOS vs. Remote Linux Server (`uname`)
+| Indicator | Local macOS Laptop | Remote Linux Server (VM/EC2) |
+| :--- | :--- | :--- |
+| **`uname` output** | `Darwin` | `Linux` |
+| **Prompt hostname** | Local computer name | Server hostname or cloud IP-based name |
+
+---
+
+## Practical Workflows
+
+### Workflow 1: Filtering Directory Output with `grep`
+1. List all files in detail:
+   ```bash
+   ls -la
+   ```
+2. Search case-insensitively for a specific term:
+   ```bash
+   ls -la | grep -i GPT
+   ```
+3. Exclude multiple unwanted items (avoiding username strings like `pathnext` that appear on every line):
+   ```bash
+   ls -la | grep -iv -e GPT -e myfile -e test
+   ```
+4. Include **only** those multiple items by removing `-v`:
+   ```bash
+   ls -la | grep -i -e GPT -e myfile -e test
+   ```
+
+### Workflow 2: Permanently Changing a Linux Server Hostname
+1. Check the current hostname and user:
+   ```bash
+   whoami
+   hostname
+   ```
+2. Set the new hostname permanently:
+   ```bash
+   sudo hostnamectl set-hostname december
+   ```
+3. Verify the updated file:
+   ```bash
+   cat /etc/hostname
+   ```
+4. *(Recommended)* Map the new hostname in `/etc/hosts`:
+   ```bash
+   sudo vim /etc/hosts
+   # Add or update: 127.0.0.1 localhost december
+   ```
+5. Log out and reconnect via SSH to refresh the shell prompt:
+   ```bash
+   exit
+   # Reconnect via SSH — prompt now shows: pathnext@december
+   ```
+
+### Workflow 3: Testing Shutdown (`init 0`) and Reboot (`init 6`) on a Cloud VM
+1. Verify you are on the remote Linux VM (not your local laptop):
+   ```bash
+   uname -a
+   hostname
+   ```
+2. Power off the VM:
+   ```bash
+   sudo init 0
+   ```
+3. Go to the cloud console (AWS EC2 / Cloud Portal), verify the instance is **Stopped**, and click **Start Instance**.
+4. Copy the **new Public IP address** assigned to the instance and connect via SSH.
+5. Test a server reboot:
+   ```bash
+   sudo init 6
+   ```
+6. Wait a few seconds for the VM to come back online, then reconnect via SSH and verify the `Last login` output.
+
+---
+
+## Quick Revision Section
+
+### Important Commands & Purposes
+- `ls -la | grep -i <word>` – Case-insensitive filter on command output.
+- `ls -la | grep -iv <word>` – Case-insensitive exclusion of lines matching `<word>`.
+- `grep -i -e <p1> -e <p2>` – Search multiple patterns.
+- `grep -iE "<p1>|<p2>"` / `egrep -i "<p1>|<p2>"` – Search multiple patterns using Extended Regex.
+- `ls -lrth` – Long list, reverse order, sorted by time, human-readable sizes.
+- `uname -a` – Print complete OS and kernel information (`Linux` vs `Darwin`).
+- `whoami` – Display current logged-in username.
+- `hostname` – Print current server hostname.
+- `sudo hostnamectl set-hostname <name>` – Permanently change server hostname.
+- `cat /etc/hostname` – View saved persistent hostname.
+- `cat /etc/hosts` – View local IP-to-hostname mappings.
+- `sudo init 0` – Shut down / power off the system.
+- `sudo init 6` – Reboot / restart the system.
+- `exit` – Log out of the current terminal/SSH session.
+
+### Key Concepts & Differences to Remember
+- **Single `-` vs. Double `--`:** `-` parses each letter separately; `--` parses the entire word.
+- **`grep` scans full lines:** Filtering out your username (`pathnext`) in `ls -la` removes every file owned by that user.
+- **Hostname prompt refresh:** Changing hostname via `hostnamectl` requires logging out (`exit`) and logging back in to see it in the prompt.
+- **Runlevel 0 vs. Runlevel 6:** `init 0` shuts down (cloud VM must be started from console and gets a new dynamic IP); `init 6` reboots automatically.
+
+### Interview & Practical Points
+- **Q: What do `init 0` and `init 6` do in Linux?**
+  - `init 0` halts/powers off the system (runlevel 0); `init 6` reboots the system (runlevel 6).
+- **Q: How do you exclude specific lines while searching with `grep`?**
+  - Use `grep -v` (or `grep -iv` for case-insensitive exclusion, and `-e` / `-E` for multiple patterns).
+- **Q: How do you check OS/kernel info and distinguish macOS from Linux?**
+  - Run `uname -a` (`Linux` on Linux servers, `Darwin` on macOS).
+- **Q: How do you permanently change a Linux hostname?**
+  - Run `sudo hostnamectl set-hostname <new-name>`, verify `/etc/hostname`, update `/etc/hosts` if needed, and re-login.
+- **Q: What is an SSH login banner?**
+  - A message read from a system file (such as `/etc/motd` or `/etc/issue.net`) displayed during login, typically showing the company name or authorized-use warning.
+
+---
+
+## Day 05 Learning Outcome
+
+On Day 05, I learned how to inspect SSH login metadata and banners, filter and exclude single or multiple text patterns with `grep` (`-i`, `-v`, `-e`, `-E`/`egrep`), and distinguish single-hyphen combined flags from double-hyphen whole-word options. I also learned how to verify my operating environment (`uname -a`, `whoami`, `hostname`), permanently rename a Linux server using `hostnamectl`, `/etc/hostname`, and `/etc/hosts`, and safely manage Linux power states and runlevels using `sudo init 0` and `sudo init 6` on a cloud VM.
