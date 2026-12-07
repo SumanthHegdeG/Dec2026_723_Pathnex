@@ -1,0 +1,64 @@
+# Day 06 – Revision Timings
+
+**Date:** 06 December 2026  
+**Course:** PathNex – DevOps Training
+
+## Revision Activities
+
+30 minutes – Revised Git and GitHub fundamentals.
+
+20 minutes – Studied Local Repository vs Remote Repository.
+
+30 minutes – Practised Git Clone and repository setup.
+
+30 minutes – Revised Git Branching and branch creation.
+
+20 minutes – Practised Git Status, Git Add and Git Commit.
+
+20 minutes – Revised Git Push and remote tracking branches.
+
+30 minutes – Studied Pull Requests and collaborative development workflow.
+
+30 minutes – Revised Code Review, approval and merging.
+
+20 minutes – Studied Git Pull and synchronisation of local and remote repositories.
+
+20 minutes – Revised Git Revert and branch deletion.
+
+20 minutes – Studied Git Hotfix and production bug-fixing workflow.
+
+20 minutes – Practised Git Stash and temporary change management.
+
+30 minutes – Studied Git Reset (Soft, Mixed and Hard).
+
+20 minutes – Revised Git Cherry-Pick.
+
+20 minutes – Studied Git Tags and version identification.
+
+30 minutes – Studied Git Squash and interactive rebase.
+
+20 minutes – Revised Git Log and commit history.
+
+## Total Suggested Revision Time
+
+**6 hours 40 minutes**
+
+## Key Learning Outcomes
+
+- Understand Git branching and collaborative development.
+- Understand Pull Requests and code reviews.
+- Learn to manage uncommitted changes using Git Stash.
+- Understand Git Reset operations.
+- Understand Cherry-Pick, Tags and Squash.
+- Learn how hotfix branches are used in production environments.
+- Understand how to maintain clean Git history.
+
+## Tomorrow's Revision Tasks
+
+- Practise Git commands independently.
+- Create and switch between multiple branches.
+- Practise Git Stash and Git Reset in a test repository.
+- Perform a Cherry-Pick operation.
+- Create and push Git Tags.
+- Practise interactive rebase and squashing.
+- Create a Pull Request and complete the merge workflow.
