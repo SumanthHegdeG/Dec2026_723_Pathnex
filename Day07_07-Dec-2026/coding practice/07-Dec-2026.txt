@@ -1,0 +1,111 @@
+# Day 07 – AWS & Cloud Computing
+**Date:** 07 December 2026  
+**Course:** PathNex – DevOps Training
+
+## 1. What is Cloud Computing?
+
+Cloud computing means using computing resources such as servers and infrastructure provided by another company instead of maintaining all the physical hardware ourselves.
+
+- We can rent servers from a cloud provider.
+- We use the resources when required.
+- The cloud provider manages the underlying physical infrastructure.
+- We pay for the resources we use, depending on the pricing model.
+- Cloud resources can be accessed over the internet.
+
+**Example:** Instead of purchasing and maintaining a physical server, an organization can rent a server from AWS.
+
+## 2. On-Premises vs Cloud
+
+| On-Premises | Cloud |
+|---|---|
+| Organization maintains its own infrastructure | Cloud provider manages the underlying infrastructure |
+| Hardware needs to be purchased | Resources can be rented |
+| Organization manages physical maintenance | Less physical infrastructure management |
+| Capacity depends on available hardware | Resources can be provisioned as required |
+
+## 3. AWS Account and Region
+
+When working with AWS, remember to check two things:
+
+1. **AWS Account:** Identifies the account in which you are working.
+2. **AWS Region:** Identifies the geographical AWS region where you are creating or using resources.
+
+An organization may work with multiple AWS accounts. Always verify the account and region before creating resources.
+
+## 4. AWS Landing Zone
+
+A Landing Zone provides an organized foundation for managing an organization's AWS environment.
+
+**Analogy from the class:** Think of a large office campus with separate buildings for HR, Finance and Security.
+
+- Separate AWS accounts can represent separate organizational environments.
+- Centralized governance helps manage access and security rules.
+- Policies and controls help ensure that accounts follow organizational standards.
+
+## 5. Amazon EC2
+
+**EC2 – Elastic Compute Cloud**
+
+EC2 provides virtual servers that can be used to run applications and workloads.
+
+Examples discussed in class:
+
+- Jenkins server
+- CI/CD pipeline server
+- Kubernetes worker nodes
+- Terraform server
+- Jump server
+- Prometheus and Grafana monitoring server
+- Database server
+
+The instructor emphasized that EC2 is an important compute service in many IT environments.
+
+## 6. EC2 Pricing Models
+
+Three purchasing options discussed in class:
+
+### A. On-Demand Instances
+- Use instances whenever required.
+- No long-term commitment.
+- Pay according to usage.
+
+### B. Reserved Instances
+- Commit to a period such as one year or three years.
+- Can provide significant savings compared with On-Demand pricing.
+- Payment options include All Upfront, Partial Upfront and No Upfront.
+- Longer commitments and upfront payment can offer greater savings, depending on the offer.
+
+### C. Spot Instances
+- Uses available spare AWS compute capacity.
+- Can offer lower prices.
+- Availability is not guaranteed, and AWS can interrupt Spot Instances.
+
+**Remember:** Choose a pricing model based on workload stability, duration, budget and interruption tolerance.
+
+## 7. IAM – Identity and Access Management
+
+IAM is used to manage identities and access permissions in AWS.
+
+Important IAM components mentioned in class:
+
+- Users
+- Groups
+- Roles
+- Policies
+
+Understand what each component does and how permissions are assigned.
+
+## 8. VPC – Virtual Private Cloud
+
+A VPC provides a logically isolated network environment in AWS.
+
+Topics assigned for revision:
+
+- VPC
+- Public Subnet
+- Private Subnet
+- Internet Gateway (IGW)
+- NAT Gateway
+
+**Important:** Understand the difference between an Internet Gateway and a NAT Gateway.
+
