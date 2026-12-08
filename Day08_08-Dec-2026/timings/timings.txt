@@ -1,0 +1,36 @@
+# Day 08 – Revision Timings
+**Date:** 08 December 2026
+**Course:** PathNex – DevOps Training
+
+---
+
+## Revision Activities
+
+**Note:** Actual revision timings were not provided for Day 08. The schedule below is a **Suggested Revision Schedule (Not Actual)** based on the Day 08 topics. Replace these entries with your actual timings once completed.
+
+### Suggested Revision Schedule (Not Actual)
+- **Session 1 (30 mins – Suggested):** Review IAM Policies (`Version`, `Statement`, `Effect`, `Action`, `Resource`), write `AdministratorAccess` and an explicit `Deny` S3 policy from memory, review ARN structure (`${aws:username}`), and inspect Users, Groups, and Tags in AWS Console.
+- **Session 2 (25 mins – Suggested):** Practise creating a tagged CLI Access Key, configuring `aws configure`, running `aws s3 ls`, inspecting `~/.aws/credentials`, and safely deactivating and deleting the test Access Key.
+- **Session 3 (20 mins – Suggested):** Explore IAM Roles (`Create role` trusted entities: AWS service, AWS account + MFA, Web identity, SAML, Custom trust policy) and review session duration and cross-account access concepts.
+- **Session 4 (30 mins – Suggested):** Draw a VPC architecture diagram (Public Subnet, Private Subnet, IGW, NAT Gateway in Public Subnet, Route Tables) and revise interview Q&A (IGW vs NAT Gateway, 5 VPCs/region, 200 subnets/VPC, VPC Peering).
+- watching VPC , IAM , EC2 , Organization , Control tower based videos from Udemy and others - Rest Hours after session 4
+---
+
+## Total Revision Time
+-
+- ** Total Revision Duration:arround 6 hour 
+
+---
+
+## Key Learning Outcomes
+- Writing and evaluating IAM Policies (5 core JSON elements, `*`, `${aws:username}`, and Explicit `Deny` overriding `Allow`).
+- Decoding ARNs and managing permissions cleanly via IAM Groups, Tags, and temporary IAM Roles.
+- Configuring, testing (`aws s3 ls`), and securely rotating/deleting AWS CLI Access Keys.
+- Understanding AWS VPC components (Public/Private Subnets, IGW, NAT Gateway placement, Route Tables, VPC Peering, and AWS quotas).
+
+---
+
+## Tomorrow's Revision Tasks
+1. Practice writing a custom IAM Policy JSON from scratch without looking at notes (both an `Allow` statement and an explicit `Deny` statement with an ARN).
+2. Hands-on lab: Inspect your default VPC, its subnets, attached Internet Gateway, and Route Table routes (`0.0.0.0/0`) inside the AWS Console.
+3. Review interview differences between IAM User vs. Role and Internet Gateway vs. NAT Gateway before the next class.
