@@ -1,0 +1,358 @@
+# Day 08 – AWS IAM (Policies, ARN, Users, Groups, Access Keys, Roles) & AWS VPC Networking
+**Date:** 08 December 2026
+
+
+---
+
+## Detailed Technical Notes
+
+### 1. AWS IAM Overview & Identity Providers (OpenID Connect)
+1. **Definition:** AWS IAM (Identity and Access Management) is the AWS service used to control authentication (who can sign in) and authorization (what actions they are allowed or denied to perform on AWS resources).
+2. **Explanation:** In the AWS Console, searching for **IAM** exposes its core building blocks: **Users**, **User Groups**, **Roles**, **Policies**, and **Identity Providers**. When integrating AWS with external third-party platforms (such as **GitLab**, as recalled from a prior class), AWS uses **OpenID Connect (OIDC)** under Identity Providers.
+3. **Why it is used:** To securely manage human users, teams, AWS services, and external CI/CD tools without sharing the AWS root account credentials.
+4. **Real-world DevOps applications:** Managing developer/engineer console and CLI access, securing CI/CD pipelines (GitLab/GitHub Actions via OIDC), and enforcing least-privilege access across AWS accounts.
+
+---
+
+### 2. IAM Policies (Core Source of Power, JSON Structure & Evaluation Logic)
+1. **Definition:** An **IAM Policy** is a JSON document that defines permissions—specifying which actions are **Allowed** or **Denied** on which AWS resources.
+2. **Explanation:** A crucial principle emphasized in class: **the power always lives inside the Policy**, not in the User, Group, or Role itself.
+   - **Uniform Analogy from Class:** A regular person does not have special authority on their own. Put them in a police uniform (policy), and they gain police authority (not missile access); put them in an army uniform (different policy), and they gain military authority. Without an attached policy, an IAM user, group, or role has zero power.
+3. **Why it is used:** Policies let you define reusable, auditable permission sets and attach them consistently to users, groups, or roles.
+4. **How it works (5 Core JSON Policy Elements):**
+   Every IAM policy follows a standard 5-key structure that is frequently asked in DevOps interviews:
+   - **`Version`:** Policy language version (standard value: `"2012-10-17"`).
+   - **`Statement`:** Container array holding one or more permission blocks (`{ ... }`). Each block has a single `Effect`.
+   - **`Effect`:** Either **`Allow`** or **`Deny`**.
+   - **`Action`:** What operation(s) to permit or block (e.g., `s3:DeleteBucket`, `iam:ChangePassword`, or `*` for all actions—just like `*` in Linux means "all").
+   - **`Resource`:** Where the action applies—specified by an **ARN** or `*` (all resources).
+   - **[Technical Clarification]:** When recapping the interview template verbally in class, `Action` and `Effect` were momentarily mixed up (`"in action put allow"`). Always ensure **`Effect`** holds `"Allow"` or `"Deny"`, **`Action`** holds the API action(s) or `"*"`, and **`Resource`** holds the ARN(s) or `"*"`.
+5. **Syntax and examples:**
+```json
+// Example 1: AdministratorAccess Policy (All actions allowed on all resources)
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "*",
+      "Resource": "*"
+    }
+  ]
+}
+```
+```json
+// Example 2: IAMUserChangePassword Policy (Self-service password change using policy variable)
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "iam:ChangePassword",
+      "Resource": [
+        "arn:aws:iam::*:user/${aws:username}",
+        "arn:aws:iam::*:user/*/${aws:username}"
+      ]
+    }
+  ]
+}
+```
+```json
+// Example 3: Explicit Deny Policy (Blocks deleting an S3 bucket even for an Admin)
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Deny",
+      "Action": "s3:DeleteBucket",
+      "Resource": "arn:aws:s3:::example-company-bucket"
+    }
+  ]
+}
+```
+6. **Practical examples from class:**
+   - **Why attach both `AdministratorAccess` and `IAMUserChangePassword`?**
+     - Technically, `AdministratorAccess` (`Action: *`, `Resource: *`) is already sufficient to change your password.
+     - Organizations still attach `IAMUserChangePassword` separately for three practical reasons:
+       1. **Organization-wide consistency:** Every user automatically gets self-service password change regardless of admin status.
+       2. **Safety after role/group changes:** If the user is later removed from the Admin group, they can still change their own password.
+       3. **Standard provisioning template:** Automated IAM user onboarding often attaches it by default.
+   - **Why two Resource ARNs in `IAMUserChangePassword`?**
+     - `arn:aws:iam::*:user/${aws:username}` matches a user without a path (e.g., `John`).
+     - `arn:aws:iam::*:user/*/${aws:username}` matches a user organized inside an IAM path/folder structure (e.g., `/developers/John`).
+     - `${aws:username}` is a **policy variable** dynamically replaced with the currently logged-in IAM username (`John`, `David`, `Pathnext`, etc.) so every user can only change **their own** password.
+   - **Explicit `Deny` ALWAYS overrides `Allow`:**
+     - **Class Analogy:** Your family tells you, "Go anywhere and enjoy" (`Allow: *`), with one specific rule: "Do not go to the club at night" (`Deny: club`). You cannot go to the club—the explicit `Deny` wins.
+     - Similarly, if an IAM user has `AdministratorAccess` (`Allow: *`) plus a policy denying `s3:DeleteBucket`, they **cannot** delete that S3 bucket. Even across 100 statements, an explicit `Deny` always overrides any `Allow`.
+7. **Real-world DevOps applications:** Applying guardrails (e.g., allowing developers broad access in dev environments while explicitly denying deletion of production S3 buckets, CloudTrail logs, or KMS keys).
+8. **Common mistakes:**
+   - Thinking a later `Allow` policy overrides an earlier `Deny` policy (in AWS IAM, **explicit `Deny` always wins**, regardless of policy order).
+   - Putting both `Allow` and `Deny` inside the same statement block instead of separate statement objects inside `"Statement": [ { ... }, { ... } ]`.
+9. **Important points to remember:**
+   - Memorize the 5 policy keys for interviews: **`Version` -> `Statement` -> `Effect` -> `Action` -> `Resource`**.
+   - **Explicit `Deny` > Explicit `Allow` > Implicit Deny (default).**
+
+---
+
+### 3. Amazon Resource Name (ARN)
+1. **Definition:** **ARN (Amazon Resource Name)** is the globally unique identifier and full address of any specific resource inside AWS.
+2. **Explanation:** In class, ARN was compared to a **postal PIN code** (which immediately tells you the state, city, and area) — knowing a resource's ARN tells you the cloud partition, AWS service, account ID, resource type, and exact resource name ("its complete horoscope").
+3. **Why it is used:** IAM policies, cross-account permissions, and automation scripts (Terraform/CLI) require an unambiguous reference to the exact resource being allowed or denied.
+4. **How it works (ARN Format):**
+   - Standard colon-separated format:
+     ```text
+     arn:partition:service:region:account-id:resource-type/resource-name
+     ```
+   - **[Technical Correction]:** During a quick verbal recap in class, ARN was briefly spoken as `"ARN / AWS / IAM"`. In actual AWS syntax, ARN sections are separated by **colons (`:`)**, not forward slashes (`/`). Forward slashes appear only inside the resource name/path segment at the end.
+5. **Practical examples:**
+   - `arn:aws:iam::*:user/${aws:username}` -> AWS partition (`aws`), service (`iam`), global service so region is blank, any account (`*`), IAM user matching the logged-in username.
+   - `arn:aws:iam::123456789012:role/AccountFullAccessRole` -> Specific IAM role in a specific AWS account.
+   - Other services appear in the service field the same way (e.g., `ec2`, `eks`, `s3`).
+6. **Important points to remember:**
+   - **ARN = Amazon Resource Name** (exact full path of an AWS resource).
+   - Always check the service segment (`iam`, `s3`, `ec2`, `eks`) and account ID to identify exactly what resource a policy targets.
+
+---
+
+### 4. IAM Users, IAM User Groups & Tags
+1. **Definition:**
+   - **IAM User:** An individual identity representing a specific person or application (e.g., `Pathnext`, `Ankit`, `Uttam`, `Ashish`) with long-term credentials.
+   - **IAM User Group:** A collection of IAM Users managed together so you can attach policies once and grant those permissions to all members (e.g., `learning`, `developers`, `HR`).
+   - **Tag:** A key-value text label attached to an AWS resource or credential to identify ownership, purpose, or batch/project context.
+2. **Explanation:**
+   - In IAM Users, you can inspect **Last activity** to see when a user was last active and view both **directly attached policies** and **group-inherited policies**.
+   - **School Analogy from Class:** If chocolates are distributed to Class 10 (Group policy), every student in Class 10 automatically receives them. If one student comes first and wins a trophy (Direct user policy), only that single student gets it.
+   - Adding a second policy to the `learning` group automatically added that permission to all users inside the group.
+3. **Why it is used:** Assigning permissions to Groups instead of individual Users scales cleanly when onboarding/offboarding employees. Tags act like comments so engineers know what a resource or key belongs to before modifying or deleting it.
+4. **Common mistakes:**
+   - Creating an IAM Group without attaching any policies to it (an empty group grants no permissions).
+   - Skipping tags on access keys or resources, making it risky to know which keys are safe to delete later.
+5. **Important points to remember:**
+   - A user's total permissions = **Group-inherited policies + Directly attached policies** (subject to any explicit `Deny`).
+   - Tags are arbitrary text/characters (e.g., username, group name, `"DC December batch"`) used purely for identification and organization.
+
+---
+
+### 5. AWS CLI Authentication (Access Keys & `aws configure`) + S3 Global Bucket Uniqueness
+1. **Definition:**
+   - **Access Key (Access Key ID + Secret Access Key):** Long-term programmatic credentials used by the AWS CLI, SDKs, or local code to authenticate with AWS without a console username/password.
+   - **`aws configure`:** The AWS CLI command that saves your Access Key ID, Secret Access Key, default region, and output format locally into `~/.aws/credentials` and `~/.aws/config`.
+2. **Explanation:**
+   - In class, running `aws s3 ls` listed S3 buckets directly from the local terminal without prompting for a password because valid credentials were saved in the local `credentials` file.
+   - **Live Credentials Demo:**
+     1. Instructor created a new Access Key under **IAM User -> Security credentials -> Create access key -> Command Line Interface (CLI)** and added a descriptive tag (`"DC December batch"`).
+     2. Instructor renamed the existing local `credentials` file (to `December`) to test what happens when it is missing -> `aws s3 ls` failed with **`Unable to locate credentials`** because AWS CLI specifically searches for the file named `credentials`.
+     3. Instructor ran `aws configure` and entered the newly created Access Key ID and Secret Access Key -> `aws s3 ls` immediately succeeded.
+     4. Instructor demonstrated **deactivating/disabling** and **deleting** the demo Access Key (immediately blocking access), then restored the original `credentials` file so the personal key was never exposed on YouTube.
+3. **S3 Bucket Global Uniqueness & Corporate Naming Convention (Covered During Demo):**
+   - Although an S3 bucket is created in a specific region (e.g., Mumbai), **S3 bucket names are globally unique across all AWS accounts worldwide** ("in the whole universe"). If anyone else already owns a bucket name, you cannot create it.
+   - **Enterprise Naming Hierarchy Taught in Class:**
+     ```text
+     <company>-<department>-<application>-<purpose/tool>-<dataset>
+     Example: tcs-engineering-whatsapp-terraform-datatalk
+     ```
+     Using this hierarchy prevents global naming collisions and makes ownership obvious.
+4. **Syntax and commands:**
+```bash
+# Configure AWS CLI credentials interactively (writes to ~/.aws/credentials & ~/.aws/config)
+aws configure
+
+# Verify CLI authentication by listing S3 buckets in the AWS account
+aws s3 ls
+
+# Inspect local AWS credentials directory (Linux/macOS)
+ls -la ~/.aws/
+```
+5. **Real-world DevOps applications:** Automating AWS operations from local terminals, troubleshooting `Unable to locate credentials` errors, rotating/revoking leaked access keys, and enforcing company-wide S3 naming standards.
+6. **Common mistakes:**
+   - Committing or showing active Access Keys publicly (on GitHub, screenshots, or livestreams). Always deactivate and delete exposed keys immediately.
+   - Renaming or misplacing `~/.aws/credentials`, causing `Unable to locate credentials`.
+   - Trying to create generic S3 bucket names like `test` or `mybucket` (already taken globally).
+7. **Important points to remember:**
+   - AWS CLI looks specifically for `~/.aws/credentials`.
+   - Always tag Access Keys with their purpose and immediately **Deactivate -> Delete** unused or demo keys.
+
+---
+
+### 6. IAM Roles & Trusted Entities (Temporary Permissions)
+1. **Definition:** An **IAM Role** is an IAM identity with attached permission policies that provides **temporary, short-duration credentials** rather than permanent passwords or access keys.
+2. **Explanation:** Roles are designed for AWS services (like EC2 or Lambda) to securely access other AWS services, or to grant temporary access to another AWS account or external federated users.
+   - **Maximum Session Duration:** Defaults to **1 hour** (credentials expire automatically after the session ends) and can be customized when creating a role.
+   - **Cross-Account Sharing Analogy from Class:** Just like sharing Google Photos via someone's email or adding a secondary viewer without giving away your main account password, a cross-account IAM Role lets you grant temporary access to another AWS Account ID without sharing your password.
+3. **Trusted Entity Types Shown in `Create role`:**
+   - **AWS service:** Allows services like **EC2** or **Lambda** to perform actions in your account.
+   - **AWS account:** Allows entities in your own account or another/third-party AWS account to assume the role (supports requiring **MFA – Multi-Factor Authentication** for extra security).
+   - **Web identity:** Allows external federated users authenticated via **Amazon Cognito, Facebook, Google, or GitLab**.
+   - **SAML 2.0 federation:** Corporate single sign-on (SSO) identity federation.
+   - **Custom trust policy:** Write custom JSON trust conditions defining who can assume the role.
+4. **Important clarifications (RBAC vs. AWS IAM Roles):**
+   - In class, a general summary showed users (`Uttam`, `Ashish`) and groups (`developer`) receiving roles (`admin`, `viewer`, `editor`) while noting that **exact assignment depends on the platform**.
+   - **[AWS-Specific Clarification]:** In AWS IAM, you attach Roles directly to AWS services (like an EC2 instance or Lambda function). For IAM Users or IAM Groups, you do **not** attach a Role permanently—instead, you attach a policy granting `sts:AssumeRole` permission so the user/group members can **temporarily assume** that role for the configured session duration (e.g., 1 hour).
+5. **Real-world DevOps applications:** Attaching an IAM Role to an EC2 instance so it can read from S3 without storing hard-coded Access Keys on the server; cross-account CI/CD deployments from a central DevOps account into staging/production AWS accounts.
+6. **Important points to remember:**
+   - **Role = Temporary credentials** (short duration, e.g., 1 hour) + **attached Policies** (still useless without policies).
+   - Always prefer **IAM Roles over permanent Access Keys** for AWS services (EC2, Lambda) and cross-account access.
+
+---
+
+### 7. AWS VPC (Virtual Private Cloud) & Core Networking Components
+1. **Definition:** **AWS VPC (Virtual Private Cloud)** is a logically isolated virtual private network inside AWS where you launch and control your cloud resources (EC2, databases, etc.). Resources inside a VPC communicate privately with each other, and no external traffic can enter unless explicitly permitted.
+2. **Explanation & Core VPC Components:**
+   - **Public Subnet:** A network subdivision whose resources are reachable from the public internet (requires a Public IP and a Route Table entry pointing to an Internet Gateway).
+   - **Private Subnet:** A network subdivision for backend resources (such as databases and private application servers) that **cannot** be accessed directly from the internet.
+     - **Hostel Analogy from Class:** Students living inside a hostel (Private Subnet) can go out to shop when needed (outbound internet access for OS patching or package downloads), but outsiders are never allowed inside the hostel (no direct inbound internet access).
+   - **Internet Gateway (IGW):** Attached to the VPC to provide **inbound and outbound** internet connectivity for public subnet resources. Does **not** perform NAT.
+   - **NAT Gateway (Network Address Translation):**
+     - **Where it lives:** Always created inside a **Public Subnet** (with a Public/Elastic IP).
+     - **Who it serves:** Strictly serves **Private Subnet** resources—allowing private instances to access the internet (**outbound only**, e.g., downloading updates/patches) by translating/masking their private IP while blocking all unsolicited inbound connections from the internet.
+     - **Jail Guard Analogy from Class:** The guard (NAT Gateway) stands outside the cell (Public Subnet) strictly to serve the prisoner (Private Subnet) and hands traffic off to the main gate guard (Internet Gateway), who knows the path to the outside world (`0.0.0.0/0`).
+   - **Route Table:** Defines network paths ("roads") directing traffic where to go. **Without routing, no traffic moves anywhere**—not even in the sky (airplane flight path analogy).
+     - **Public Subnet Route Table:** Routes `0.0.0.0/0` (internet traffic) -> **Internet Gateway (IGW)**.
+     - **Private Subnet Route Table:** Routes `0.0.0.0/0` (outbound internet traffic) -> **NAT Gateway** (which sits in the Public Subnet and forwards out through the Public Subnet's route to the IGW).
+     - **[Technical Clarification]:** A student asked if **Route 53** is involved in routing a subnet to an IGW. **No**—Route 53 is AWS's DNS service. Subnet-to-IGW and Subnet-to-NAT routing is configured strictly inside **VPC Route Tables**.
+   - **Can you attach a Public IP to an EC2 instance inside a Private Subnet?**
+     - **Yes, technically you can attach a Public IP**, **but it will NOT be reachable from the internet** unless its subnet's Route Table has a route (`0.0.0.0/0`) to the Internet Gateway (and once you add an IGW route, that subnet is effectively no longer private—it becomes a Public Subnet).
+3. **AWS VPC Quotas & Limits (Frequently Asked in Interviews):**
+   - **Default VPCs per Region:** **5 VPCs per region** (adjustable via AWS Service Quotas).
+   - **Default Subnets per VPC:** **200 subnets per VPC** (adjustable via AWS Service Quotas), which can be distributed across multiple Availability Zones (AZs).
+   - **Are multiple VPCs in the same region connected by default?** **No.** Every VPC is isolated by default; to let two VPCs communicate privately, you must configure **VPC Peering**.
+   - **Subnet Sizing Mention:** Minimum CIDR block size noted briefly in class is `/28`.
+4. **Real-world DevOps applications:** Designing secure 3-tier architectures (load balancers/bastion hosts in Public Subnets, app servers and databases in Private Subnets using NAT Gateway for package updates, and VPC Peering between shared services and application VPCs).
+5. **Common mistakes:**
+   - Placing a **NAT Gateway inside a Private Subnet** (wrong—a NAT Gateway **must** sit in a **Public Subnet** to reach the Internet Gateway).
+   - Forgetting to update the **Route Table** after attaching an Internet Gateway or creating a NAT Gateway.
+   - Exposing databases in a Public Subnet or assigning Public IPs + IGW routes to private backend instances.
+   - Assuming VPCs created in the same region can talk to each other automatically without VPC Peering.
+6. **Important points to remember:**
+   - **NAT Gateway = Placed in Public Subnet, used by Private Subnet (Outbound only).**
+   - **Internet Gateway = Attached to VPC, used by Public Subnet (Inbound + Outbound).**
+   - **No Route Table = No connectivity.**
+   - **Limits to remember:** **5 VPCs/region** | **200 Subnets/VPC** (both adjustable via AWS Service Quotas).
+
+---
+
+## Practical Commands Reference
+
+### 1. `aws configure` (Configure AWS CLI Credentials)
+```bash
+# Syntax
+aws configure
+
+# Interactive prompts
+AWS Access Key ID [None]: <YOUR-ACCESS-KEY-ID>
+AWS Secret Access Key [None]: <YOUR-SECRET-ACCESS-KEY>
+Default region name [None]: ap-south-1
+Default output format [None]: json
+```
+- **What it does:** Saves your IAM Access Key credentials and default region locally so AWS CLI commands can authenticate against your AWS account.
+- **Arguments & Options:** Interactive by default; creates/updates `~/.aws/credentials` and `~/.aws/config`.
+- **Precautions:** Never share your Secret Access Key, never commit `~/.aws/credentials` to Git, and immediately deactivate/delete any key exposed during demos or testing.
+
+### 2. `aws s3 ls` (List S3 Buckets via CLI)
+```bash
+# Syntax & Example
+aws s3 ls
+```
+- **What it does:** Lists all S3 buckets accessible in your AWS account using your configured AWS CLI credentials.
+- **Precautions:** Fails with `Unable to locate credentials` if `~/.aws/credentials` is missing, renamed, or empty, or fails with `AccessDenied` / `InvalidAccessKeyId` if the key is disabled or deleted.
+
+---
+
+## Comparisons
+
+### 1. IAM User vs. IAM User Group vs. IAM Role vs. IAM Policy
+| Component | What It Is | Credentials / Duration | Primary Purpose |
+| :--- | :--- | :--- | :--- |
+| **IAM Policy** | JSON permissions document (`Allow` / `Deny`) | N/A (attached to entities) | Holds the **actual power/permissions** |
+| **IAM User** | Individual person or app identity | Long-term password & Access Keys | Daily login / CLI access for a specific user |
+| **IAM User Group** | Collection of IAM Users | None (inherits none; grants to members) | Assign shared policies to a whole team at once |
+| **IAM Role** | Assumable identity with trust policy | **Temporary / short-duration** (e.g., 1 hr) | Service-to-service (EC2/Lambda), cross-account, or federated access |
+
+### 2. Explicit `Allow` vs. Explicit `Deny` in IAM Policies
+| Policy Rule | Example | Effective Result When Combined |
+| :--- | :--- | :--- |
+| **Explicit `Allow`** | `AdministratorAccess` (`Effect: Allow`, `Action: *`) | Permitted **only if** no explicit `Deny` exists |
+| **Explicit `Deny`** | `Effect: Deny`, `Action: s3:DeleteBucket` | **Always overrides `Allow`** — action is blocked |
+
+### 3. Public Subnet vs. Private Subnet
+| Feature | Public Subnet | Private Subnet |
+| :--- | :--- | :--- |
+| **Reachable from Internet?** | Yes (inbound & outbound) | No (isolated from direct inbound internet traffic) |
+| **Typical Resources** | Bastion/Jump servers, Load Balancers, NAT Gateways | Databases, backend application servers |
+| **Route Table (`0.0.0.0/0`) Target** | **Internet Gateway (IGW)** | **NAT Gateway** (for outbound-only internet access) |
+
+### 4. Internet Gateway (IGW) vs. NAT Gateway
+| Feature | Internet Gateway (IGW) | NAT Gateway |
+| :--- | :--- | :--- |
+| **Purpose** | Connects Public Subnet resources directly to the internet | Lets Private Subnet resources reach the internet without public exposure |
+| **Traffic Direction** | **Inbound & Outbound** | **Outbound only** (blocks unsolicited inbound traffic) |
+| **Where It Lives** | Attached to the **VPC** | Deployed inside a **Public Subnet** |
+| **Performs NAT (IP Masking)?** | No (uses instance's Public IP directly) | Yes (translates/masks private IPs behind its Public/Elastic IP) |
+| **Route Table Association** | Public Subnet routes `0.0.0.0/0` -> IGW | Private Subnet routes `0.0.0.0/0` -> NAT Gateway (which routes out via Public Subnet -> IGW) |
+
+---
+
+## Practical Workflows
+
+### Workflow 1: Creating & Testing an AWS CLI Access Key Safely
+1. Open **AWS Console -> IAM -> Users -> [Your User] -> Security credentials**.
+2. Click **Create access key** -> Choose **Command Line Interface (CLI)** -> Add a descriptive tag (e.g., `DC-December-Batch`).
+3. Copy the **Access Key ID** and **Secret Access Key**.
+4. Configure AWS CLI in your terminal:
+   ```bash
+   aws configure
+   ```
+5. Verify authentication by listing S3 buckets:
+   ```bash
+   aws s3 ls
+   ```
+6. *(Cleanup after demo/testing)* Go back to **IAM -> Security credentials -> Access keys** -> Click **Deactivate** -> Click **Delete** so temporary test keys are never left active.
+
+### Workflow 2: Checking & Updating VPC Route Table for Internet Access
+1. Verify an **Internet Gateway (IGW)** is already attached to your VPC (no need to create a second one).
+2. Open **AWS Console -> VPC -> Route tables**.
+3. Select the Route Table associated with your target subnet.
+4. Click **Routes -> Edit routes -> Add route**:
+   - **Public Subnet:** Destination `0.0.0.0/0` -> Target **Internet Gateway (`igw-...`)**.
+   - **Private Subnet (outbound only):** Destination `0.0.0.0/0` -> Target **NAT Gateway (`nat-...`)** *(located in a Public Subnet)*.
+5. Save changes and verify connectivity.
+
+---
+
+## Quick Revision Section
+
+### Important Commands & Concepts
+- `aws configure` – Stores AWS Access Key ID, Secret Access Key, and region locally (`~/.aws/credentials`).
+- `aws s3 ls` – Lists S3 buckets in your AWS account via CLI.
+- **5 IAM Policy JSON Keys:** `Version`, `Statement`, `Effect` (`Allow`/`Deny`), `Action`, `Resource` (ARN).
+- **ARN:** **Amazon Resource Name** — globally unique path identifying partition, service, region, account ID, and resource.
+- **`${aws:username}`:** Dynamic IAM policy variable matching the currently authenticated user.
+- **S3 Bucket Naming:** Globally unique across all AWS accounts worldwide (use `<company>-<dept>-<app>-<purpose>` convention).
+- **AWS VPC Default Quotas:** **5 VPCs per Region** | **200 Subnets per VPC** (adjustable via AWS Service Quotas).
+
+### Key Differences to Remember
+- **Where is power in IAM?** Inside the **Policy** (not the user, group, or role).
+- **Allow vs. Deny:** Explicit **`Deny` always overrides `Allow`**, even with `AdministratorAccess`.
+- **NAT Gateway placement:** Always placed in a **Public Subnet**, strictly to provide **outbound** internet access to **Private Subnets**.
+- **Public IP on a Private Subnet EC2:** Can be attached, but remains **unreachable** from the internet without a Route Table entry to the Internet Gateway.
+- **VPC Isolation:** Multiple VPCs in the same region do **not** talk by default—use **VPC Peering**.
+
+### Interview & Practical Points
+- **Q: Write the basic structure of an AWS IAM Policy.**
+  - `Version`, `Statement`, `Effect` (`Allow`/`Deny`), `Action` (`*` or specific APIs), `Resource` (`*` or ARN).
+- **Q: A user has `AdministratorAccess` and also an explicit `Deny` policy on deleting an S3 bucket. Can they delete the bucket?**
+  - **No.** In AWS IAM, an explicit `Deny` always overrides any `Allow`.
+- **Q: Why attach `IAMUserChangePassword` when a user already has `AdministratorAccess`?**
+  - For organization-wide consistency, standardized provisioning, and ensuring the user can still change their own password if removed from the Admin group later.
+- **Q: What is the difference between an IAM User and an IAM Role?**
+  - IAM Users have long-term credentials (password/access keys); IAM Roles provide **temporary, short-duration credentials** (e.g., 1 hour) for AWS services (EC2/Lambda), cross-account access, or federated identities.
+- **Q: What is the difference between a NAT Gateway and an Internet Gateway, and where is a NAT Gateway deployed?**
+  - IGW attaches to the VPC for bidirectional internet traffic on Public Subnets; NAT Gateway is deployed in a **Public Subnet** to give **Private Subnet** instances outbound-only internet access (masking their private IPs).
+- **Q: How many VPCs per region and subnets per VPC can you create by default in AWS?**
+  - **5 VPCs per region** and **200 subnets per VPC** (both adjustable via AWS Service Quotas).
+
+---
+
+## Day 08 Learning Outcome
+
+On Day 08, I learned the core architecture of AWS IAM—including how Policies hold all permissions (`Version`, `Statement`, `Effect`, `Action`, `Resource`), why explicit `Deny` always overrides `Allow`, how ARNs and `${aws:username}` variables uniquely identify resources, how Groups and Tags organize users, how to authenticate AWS CLI with Access Keys and `aws configure` (while following S3 global naming conventions), and how IAM Roles grant temporary credentials for services and cross-account access. I also learned AWS VPC networking fundamentals: Public vs. Private Subnets, Internet Gateway vs. NAT Gateway placement and routing, Route Tables, VPC Peering, and default AWS VPC/subnet quotas.
