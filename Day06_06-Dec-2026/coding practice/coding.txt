@@ -1,0 +1,628 @@
+# Day 06 – Git & GitHub Practical
+
+**Date:** 06 December 2026  
+**Course:** PathNex – DevOps Training
+
+## 1. Introduction to Git and GitHub
+
+- Git is a distributed version control system.
+- GitHub is a cloud-based platform used to host Git repositories.
+- Git helps developers track changes in source code.
+- Multiple developers can work on the same project using separate branches.
+- Git helps maintain different versions of a project.
+
+## 2. Git Repository
+
+A repository is a location where project files and their version history are maintained.
+
+**Important concepts:**
+
+- Local Repository – Repository available on our local machine.
+- Remote Repository – Repository hosted on platforms such as GitHub.
+- Working Directory – Location where we create and modify files.
+- Staging Area – Area where changes are prepared before committing.
+
+## 3. Git Clone
+
+Git clone is used to download an existing remote repository to our local machine.
+
+**Command:**
+
+```bash
+git clone <repository-url>
+```
+
+After cloning, we can access the project files and work on them locally.
+
+## 4. Git Branching
+
+A branch allows developers to work on separate features or changes without directly modifying the main branch.
+
+**Important branches:**
+
+- Main Branch – Contains the primary project code.
+- Feature Branch – Used to develop a particular feature.
+- Development Branch – Used for ongoing development.
+- Hotfix Branch – Used to fix urgent production issues.
+
+**Create a new branch:**
+
+```bash
+git branch feature-branch
+```
+
+**Create and switch to a new branch:**
+
+```bash
+git checkout -b feature-branch
+```
+
+**Modern alternative:**
+
+```bash
+git switch -c feature-branch
+```
+
+**Check available branches:**
+
+```bash
+git branch
+```
+
+**Switch branches:**
+
+```bash
+git switch main
+```
+
+## 5. Git Add and Commit
+
+After making changes, we need to stage and commit them.
+
+**Check working tree:**
+
+```bash
+git status
+```
+
+**Stage all changes:**
+
+```bash
+git add .
+```
+
+**Commit changes:**
+
+```bash
+git commit -m "Added new feature"
+```
+
+A commit records a snapshot of the staged changes in Git history.
+
+## 6. Git Push
+
+Git push uploads local commits to the remote repository.
+
+```bash
+git push origin feature-branch
+```
+
+**For the first push of a new branch:**
+
+```bash
+git push -u origin feature-branch
+```
+
+The `-u` option establishes the upstream tracking relationship.
+
+## 7. Pull Request (PR)
+
+A Pull Request is used to propose changes from one branch into another branch.
+
+**Typical workflow:**
+
+1. Developer creates a feature branch.
+2. Developer makes code changes.
+3. Developer stages and commits the changes.
+4. Developer pushes the branch to GitHub.
+5. Developer creates a Pull Request.
+6. Manager or another developer reviews the changes.
+7. Changes are approved and merged.
+
+A Pull Request allows the team to review code before integrating it into the main project.
+
+## 8. Code Review
+
+Code review is the process of examining code changes before merging them.
+
+**The reviewer checks:**
+
+- Whether the code works correctly.
+- Whether the changes meet project requirements.
+- Whether the code introduces bugs.
+- Whether the implementation follows coding standards.
+- Whether existing functionality is affected.
+
+If problems are found, the developer makes corrections and pushes updated commits to the same branch.
+
+## 9. Git Merge
+
+Git merge combines changes from one branch into another.
+
+**Example:**
+
+```bash
+git switch main
+git merge feature-branch
+```
+
+In a collaborative GitHub workflow, merging is generally performed through an approved Pull Request.
+
+## 10. Git Pull
+
+Git pull downloads changes from the remote repository and integrates them into the current local branch.
+
+```bash
+git pull origin main
+```
+
+It is important to get the latest code before starting work to avoid unnecessary conflicts.
+
+## 11. Git Revert
+
+Git revert creates a new commit that reverses the changes introduced by an earlier commit.
+
+**Commands:**
+
+```bash
+git log --oneline
+git revert <commit-id>
+```
+
+It is useful when incorrect code has already been committed or merged and needs to be reversed without rewriting the existing history.
+
+## 12. Git Hotfix
+
+A hotfix is a quick fix applied to a production issue that needs immediate attention.
+
+A hotfix branch is generally created from the production branch, usually `main`.
+
+**Example scenario:**
+
+Suppose a website is running in production, but users cannot log in because of a critical bug. Instead of waiting for the next development release, developers create a hotfix branch to fix the issue.
+
+**Create a hotfix branch:**
+
+```bash
+git switch main
+git pull origin main
+git switch -c hotfix/login-bug
+```
+
+After fixing the issue:
+
+```bash
+git add .
+git commit -m "Fixed production login issue"
+git push -u origin hotfix/login-bug
+```
+
+**Next steps:**
+
+1. Create a Pull Request.
+2. Review the changes.
+3. Merge the hotfix into the production branch.
+4. Integrate the fix into the development branch if required.
+5. Delete the hotfix branch after merging.
+
+**Remember:** Hotfixes are used for urgent production fixes.
+
+## 13. Git Stash
+
+Git stash temporarily saves uncommitted changes without creating a commit.
+
+**Example scenario:**
+
+You are working on a feature, but suddenly need to switch to another branch to fix an urgent issue. Your current changes are not ready to commit.
+
+Instead of losing your work, use Git stash.
+
+**Save changes:**
+
+```bash
+git stash
+```
+
+**Save changes with a description:**
+
+```bash
+git stash push -m "Login page changes"
+```
+
+**View saved stashes:**
+
+```bash
+git stash list
+```
+
+**Apply the latest stash without removing it:**
+
+```bash
+git stash apply
+```
+
+**Apply the latest stash and remove it from the stash list if successful:**
+
+```bash
+git stash pop
+```
+
+**Apply a specific stash:**
+
+```bash
+git stash apply stash@{0}
+```
+
+**Delete a particular stash:**
+
+```bash
+git stash drop stash@{0}
+```
+
+**Delete all stashes:**
+
+```bash
+git stash clear
+```
+
+**Important difference:**
+
+- `git stash apply` – Applies changes but keeps the stash entry.
+- `git stash pop` – Applies changes and removes the stash entry if successful.
+
+Note: By default, Git stash does not include untracked files. Use `git stash -u` to include them.
+
+## 14. Git Reset – Soft, Mixed and Hard
+
+Git reset is used to move the current branch's HEAD to an earlier commit and optionally change the staging area and working directory.
+
+There are three important reset modes.
+
+### A. Git Reset --Soft
+
+Moves HEAD to the specified commit but keeps the changes staged.
+
+**Command:**
+
+```bash
+git reset --soft HEAD~1
+```
+
+Example:
+
+You created a commit but want to undo the commit while keeping all changes in the staging area.
+
+**Result:**
+
+- Commit is removed from the current branch history.
+- Changes remain staged.
+- Files remain modified.
+
+### B. Git Reset --Mixed
+
+Moves HEAD to the specified commit and resets the staging area, but keeps the changes in the working directory.
+
+**Command:**
+
+```bash
+git reset --mixed HEAD~1
+```
+
+This is also the default reset mode.
+
+You can also use:
+
+```bash
+git reset HEAD~1
+```
+
+**Result:**
+
+- Commit is removed from the current branch history.
+- Changes are unstaged.
+- Files remain modified in the working directory.
+
+### C. Git Reset --Hard
+
+Moves HEAD to the specified commit and resets both the staging area and working directory.
+
+**Command:**
+
+```bash
+git reset --hard HEAD~1
+```
+
+**Result:**
+
+- The latest commit is removed from the current branch history.
+- Staged changes are discarded.
+- Tracked working-directory changes are discarded.
+
+**WARNING:** Git reset --hard can permanently discard uncommitted work. Use it carefully.
+
+### Comparison of Git Reset
+
+| Feature | Soft | Mixed | Hard |
+|---|---|---|---|
+| Moves HEAD | Yes | Yes | Yes |
+| Keeps changes staged | Yes | No | No |
+| Keeps changes in working directory | Yes | Yes | No |
+| Discards tracked working changes | No | No | Yes |
+
+## 15. Git Cherry-Pick
+
+Git cherry-pick is used to take a specific commit from another branch and apply it to the current branch.
+
+**Example scenario:**
+
+You have two branches:
+
+- `main`
+- `feature-login`
+
+A particular bug fix is committed in `feature-login`, but you want that specific fix in `main` without merging the entire feature branch.
+
+**First, identify the commit:**
+
+```bash
+git log --oneline
+```
+
+**Switch to the target branch:**
+
+```bash
+git switch main
+```
+
+**Apply the selected commit:**
+
+```bash
+git cherry-pick <commit-id>
+```
+
+**Push the changes:**
+
+```bash
+git push origin main
+```
+
+**Important:** Cherry-pick creates a new commit on the target branch containing the selected changes. The original commit remains in its original branch.
+
+## 16. Git Tags
+
+Git tags are used to mark specific points in Git history, commonly for software releases and version identification.
+
+**Examples:**
+
+- v1.0.0
+- v1.1.0
+- v2.0.0
+
+**Create a lightweight tag:**
+
+```bash
+git tag v1.0.0
+```
+
+**Create an annotated tag:**
+
+```bash
+git tag -a v1.0.0 -m "First production release"
+```
+
+**View available tags:**
+
+```bash
+git tag
+```
+
+**View details of a tag:**
+
+```bash
+git show v1.0.0
+```
+
+**Push a specific tag:**
+
+```bash
+git push origin v1.0.0
+```
+
+**Push all tags:**
+
+```bash
+git push origin --tags
+```
+
+**Delete a local tag:**
+
+```bash
+git tag -d v1.0.0
+```
+
+**Delete a remote tag:**
+
+```bash
+git push origin --delete v1.0.0
+```
+
+**Remember:** Tags are useful for identifying stable releases and deployment versions.
+
+## 17. Git Squash
+
+Git squash combines multiple commits into a single commit.
+
+It is useful when a developer makes multiple small commits while working on a feature and wants to maintain a clean Git history.
+
+**Example:**
+
+Before squashing:
+
+```text
+Commit 1 – Created login page
+Commit 2 – Fixed login page CSS
+Commit 3 – Corrected validation
+Commit 4 – Fixed minor bugs
+```
+
+After squashing:
+
+```text
+Commit 1 – Implemented login functionality
+```
+
+### Interactive Rebase
+
+To combine the last four commits:
+
+```bash
+git rebase -i HEAD~4
+```
+
+An editor opens with a list of commits.
+
+**Example:**
+
+```text
+pick abc123 Created login page
+squash def456 Fixed login page CSS
+squash ghi789 Corrected validation
+squash jkl012 Fixed minor bugs
+```
+
+Keep the first commit as `pick` and change the remaining commits to `squash`.
+
+Save and close the editor.
+
+Git will allow you to create a combined commit message.
+
+**Important:**
+
+- Squashing helps maintain clean commit history.
+- It is commonly used before merging a feature branch.
+- Avoid rewriting shared branch history without coordinating with the team.
+
+## 18. Git Log
+
+Git log is used to view the commit history of a repository.
+
+**View complete commit history:**
+
+```bash
+git log
+```
+
+**View compact commit history:**
+
+```bash
+git log --oneline
+```
+
+**View commits with branch information:**
+
+```bash
+git log --oneline --graph --all
+```
+
+This helps developers understand the history and relationships between branches.
+
+## 19. Delete a Branch
+
+After completing and merging a feature, the feature branch can be deleted.
+
+**Delete a local branch:**
+
+```bash
+git branch -d feature-branch
+```
+
+**Force-delete a local branch:**
+
+```bash
+git branch -D feature-branch
+```
+
+**Delete a remote branch:**
+
+```bash
+git push origin --delete feature-branch
+```
+
+## 20. Complete GitHub Workflow
+
+```text
+Clone Repository
+       |
+       v
+Create Feature Branch
+       |
+       v
+Make Code Changes
+       |
+       v
+Git Add
+       |
+       v
+Git Commit
+       |
+       v
+Git Push
+       |
+       v
+Create Pull Request
+       |
+       v
+Code Review
+       |
+       v
+Approval
+       |
+       v
+Merge into Main
+       |
+       v
+Delete Feature Branch
+```
+
+## 21. Important Git Commands – Quick Revision
+
+| Command | Purpose |
+|---|---|
+| git clone | Download remote repository |
+| git status | Check working tree |
+| git branch | List branches |
+| git switch -c | Create and switch branch |
+| git switch | Switch branches |
+| git add . | Stage changes |
+| git commit -m | Commit changes |
+| git push | Upload commits |
+| git pull | Get and integrate remote changes |
+| git merge | Combine branches |
+| git log | View commit history |
+| git revert | Reverse an earlier commit |
+| git stash | Temporarily save changes |
+| git stash pop | Apply and remove saved stash |
+| git reset --soft | Undo commit, keep changes staged |
+| git reset --mixed | Undo commit, unstage changes |
+| git reset --hard | Undo commit and discard tracked changes |
+| git cherry-pick | Apply a specific commit |
+| git tag | Mark a commit or release |
+| git rebase -i | Interactively edit commit history |
+| git branch -d | Delete local branch |
+| git push origin --delete | Delete remote branch |
+
+## 22. Day 06 Learning Outcome
+
+Understood Git and GitHub fundamentals, repository management, branching, cloning, staging, committing, pushing, Pull Requests, code reviews, merging, reverting, hotfix branches, stashing, reset operations, cherry-picking, tagging, squashing commits and branch management.
+
+**Overall Objective:** Understand how Git and GitHub are used in real-world collaborative software development and DevOps workflows.

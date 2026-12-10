@@ -1,0 +1,38 @@
+# Day 05 – Revision Timings
+**Date:** 05 December 2026
+
+
+---
+
+## Revision Activities
+
+**Note:** Exact completed activity durations were not provided (only that revisions are scheduled after 11:30 AM). The schedule below is a **Suggested Revision Schedule (Not Actual)** starting at 11:30 AM. Replace these entries with your actual timings once completed.
+
+### Suggested Revision Schedule (Not Actual)
+- **11:30 AM – 12:00 PM (Suggested):** Practise `grep` options (`-i`, `-v`, `-iv`, `-e`, `-E` / `egrep`) piped with `ls -la`, and test single-hyphen (`-lrth`) vs. double-hyphen (`--`) option behavior.
+- **12:00 PM – 12:20 PM (Suggested):** Practise system identification commands (`uname`, `uname -a`, `whoami`, `exit`) and inspect SSH login banner and `Last login` output.
+- **12:20 PM – 12:45 PM (Suggested):** Practise permanent hostname changes using `hostname`, `sudo hostnamectl set-hostname`, `/etc/hostname`, and `/etc/hosts`, then log out and log back in to verify.
+- **12:45 PM – 01:05 PM (Suggested):** Practise runlevels (`sudo init 6` reboot and `sudo init 0` shutdown on a practice EC2/cloud VM), restart from console, reconnect with the new IP, and review interview Q&A.
+
+02:00 PM - 07:30PM Practiced previous day's concepts
+---
+
+## Total Revision Time
+- **Actual Completed Revision Time:** Not provided yet *(update after completing your session)*
+todays  Total Revision Duration:** 6 hour 35 minutes
+
+---
+
+## Key Learning Outcomes
+- Filtering and excluding single and multiple patterns with `grep` (`-i`, `-v`, `-e`, `-E`/`egrep`) while understanding full-line matching.
+- Understanding single-hyphen (`-`) combined short options vs. double-hyphen (`--`) long options.
+- Differentiating local machine vs. remote Linux server using `uname -a`, `whoami`, and shell prompts.
+- Permanently updating server hostnames via `hostnamectl`, `/etc/hostname`, and `/etc/hosts`.
+- Understanding Linux runlevels `init 0` (power off) and `init 6` (reboot) and how cloud VM public IPs behave after stopping and starting.
+
+---
+
+## Tomorrow's Revision Tasks
+1. Review Day 05 interview questions (`init 0` vs `init 6`, `grep -iv` vs `-e`/`-E`, `uname -a`, and permanent hostname changes).
+2. Double-check that all practice cloud VMs are stopped at the end of every lab session.
+3. Prepare for the upcoming **Terraform** session (review basic concepts of Infrastructure as Code and automated VM provisioning mentioned by the instructor for the next class).

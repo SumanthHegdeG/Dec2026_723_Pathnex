@@ -1,0 +1,38 @@
+# Day 03 – Revision Timings
+**Date:** 03 December 2026
+**Course:** PathNex – DevOps Training
+
+---
+
+## Revision Activities
+
+**Note:** Actual revision timings were not provided for Day 03. The schedule below is a **Suggested Revision Schedule (Not Actual)** based on the topics covered in class. Replace these entries with your actual timings once you complete your revision.
+
+### Suggested Revision Schedule (Not Actual)
+- **Session 1 (25 mins – Suggested):** Practise `Tab` auto-completion, `cat`, `head`, `tail` (default 10 lines vs. custom `-5`, `-50`), and full `vim` editing workflow (`i`, `ESC`, `dd`, `:w`, `:wq`, `:q!`, `:wq!`).
+- **Session 2 (30 mins – Suggested):** Revise Inodes and practise creating/testing Hard Links (`ln`) vs. Soft Links (`ln -s`), checking inode numbers with `ls -li`, and testing original-file deletion (dangling link behavior).
+- **Session 3 (20 mins – Suggested):** Practise `find` with `.`, custom paths, `-name` wildcards (`*`), and `-type`, plus test renaming files with `mv` across different extensions (`.py`, `.json`, `.mp3`) to verify Linux extension independence.
+- **Session 4 (35 mins – Suggested):** Decode `ls -la` columns (`-` vs. `d`, `.` and `..`, link count, owner, size, timestamp), calculate `umask` (`022`) defaults (`755` / `644`), and practise `chmod` numeric (`731`, `531`, `331`, `644`, `755`) and symbolic (`u=rwx`) permissions with `cat`, `vim`, and `rm`.
+
+Afterwards I revised previous day's concepts 
+
+---
+
+## Total Revision Time
+- **Actual Completed Revision Time:** Not provided yet *(update after completing your session)*
+- ** Total Revision Duration:** arround 5 hours 
+
+---
+
+## Key Learning Outcomes
+- Editing files confidently in `vim` (`i`, `ESC`, `dd`, `:w`, `:wq`, `:q!`) and inspecting large files using `head` and `tail`.
+- Understanding Linux inodes, hard links (same inode, survives deletion, same filesystem), and soft links (different inode, dangling when target deleted, works across filesystems/directories).
+- Searching files recursively using `find` with wildcards (`*`) and verifying that file extensions do not control file behavior in Linux.
+- Reading `ls -la` metadata, computing default permissions via `umask` (`022`), and modifying permissions with `chmod` (`r=4`, `w=2`, `x=1`).
+
+---
+
+## Tomorrow's Revision Tasks
+1. Review Day 03 interview questions: `r=4, w=2, x=1`, default `umask 022` (`755` for directories, `644` for files), and Hard Link vs. Soft Link table.
+2. Practise creating 3 files and testing `chmod` owner/group/other combinations without looking at notes.
+3. Prepare for upcoming Linux user/group ownership topics (like `staff`/group column in `ls -la` and `chown`, which the instructor noted will be covered next).

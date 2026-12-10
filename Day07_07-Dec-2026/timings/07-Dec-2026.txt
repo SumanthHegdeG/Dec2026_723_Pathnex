@@ -1,0 +1,19 @@
+# Day 07 – Revision Timings
+**Date:** 07-Dec-2026
+
+11:00 AM – 11:15 AM: Revised AWS and Cloud Computing.
+
+11:15 AM – 11:30 AM: Revised On-Premises vs Cloud and AWS Regions.
+
+11:30 AM – 11:45 AM: Revised AWS Landing Zone.
+
+11:45 AM – 12:10 PM: Revised EC2 and its use cases.
+
+12:10 PM – 12:30 PM: Revised EC2 Pricing Models.
+
+12:30 PM – 12:45 PM: Revised IAM concepts.
+
+12:45 PM – 1:00 PM: Revised VPC, Subnets, Internet Gateway and NAT Gateway.
+
+
+and continued git recap of yesterday's

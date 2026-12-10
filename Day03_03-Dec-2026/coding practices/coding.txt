@@ -1,0 +1,433 @@
+# Day 03 – Vim Editor, head/tail, Inodes, Hard & Soft Links, find, Extensions, umask & File Permissions (chmod)
+**Date:** 03 December 2026
+
+
+---
+
+## Detailed Technical Notes
+
+### 1. Recap of Core Linux Navigation & File Commands + Tab Auto-Completion
+1. **Definition:** Foundational shell commands used to navigate directories, inspect paths, and create or delete files/folders, paired with shell auto-completion via the `Tab` key.
+2. **Explanation:** Before introducing new topics, the instructor reviewed commands from the previous class (`ls`, `cd`, `pwd`, `mkdir`, `rm`, `touch`) and demonstrated `Tab` auto-completion while opening files.
+3. **Why it is used:** Fast, accurate terminal navigation reduces typos and speeds up daily Linux operations.
+4. **How it works:**
+   - Typing `cd` with no arguments returns you directly to your home directory.
+   - `cd ..` moves up one parent directory; chaining `cd ../../..` moves up multiple parent directories at once.
+   - Pressing `Tab` after typing the start of a filename auto-completes the name if there is only one match; if multiple files share that prefix, pressing `Tab` (twice in Bash) lists all matching options below.
+5. **Syntax and commands:**
+```bash
+ls                  # List files and directories
+pwd                 # Print current working directory
+cd                  # Return to home directory
+cd ..               # Move up one directory
+cd ../../..         # Move up three directories
+mkdir myfolder      # Create a new directory
+touch myfile        # Create an empty file
+rm myfile           # Permanently delete a file (no recycle bin)
+cat nee<Tab>        # Auto-complete filename starting with "nee"
+```
+6. **Real-world DevOps applications:** Rapidly navigating deep directory trees (such as `/var/log/nginx/` or `/etc/systemd/system/`) and avoiding typing errors on long timestamped log or backup filenames.
+7. **Common mistakes:** Manually typing long filenames and making spelling mistakes instead of using `Tab` auto-completion.
+8. **Important points to remember:**
+   - `rm` in the Linux CLI performs a **permanent deletion** (like `Shift + Delete` in Windows). There is **no Recycle Bin / Trash** in the CLI, so deleted files cannot be easily recovered.
+
+---
+
+### 2. Viewing Files with `cat`, `head`, and `tail`
+1. **Definition:**
+   - `cat` (concatenate): Displays the complete content of a file in the terminal.
+   - `head`: Displays the beginning (top) lines of a file.
+   - `tail`: Displays the ending (bottom) lines of a file.
+2. **Explanation:** The instructor emphasized that in Linux, `cat` means "display/see content." However, production files often contain thousands of lines, making `cat` impractical. Use `head` to inspect the start of a file and `tail` to inspect the end.
+3. **Why it is used:** Reading only the first or last few lines prevents flooding your terminal screen and lets you quickly inspect headers or recent log entries.
+4. **How it works:**
+   - Without a line-count option, both `head` and `tail` display **10 lines by default**.
+   - Passing `-N` (or `-n N`) shows `N` lines. If you request more lines than the file contains (e.g., `tail -50` on a 15-line file), Linux simply prints all existing lines.
+5. **Syntax and commands:**
+```bash
+# Display entire file content
+cat neeraj
+
+# Display first 10 lines (default)
+head neeraj
+
+# Display first 5 lines
+head -5 neeraj
+head -n 5 neeraj
+
+# Display last 10 lines (default)
+tail neeraj
+
+# Display last 50 lines
+tail -50 neeraj
+tail -n 50 neeraj
+```
+6. **Practical examples:**
+   - Running `head -5 neeraj` prints lines 1 through 5 of the file `neeraj`.
+   - Running `tail -5 neeraj` prints the final 5 lines of `neeraj`.
+7. **Real-world DevOps applications:** Checking CSV/config headers with `head` and inspecting the latest application errors or deployment output at the bottom of log files with `tail` (and live-streaming logs with `tail -f`).
+8. **Common mistakes:** Running `cat` on huge multi-gigabyte log files, which floods the terminal and can freeze SSH sessions.
+9. **Important points to remember:**
+   - Default line count for both `head` and `tail` is **10 lines**.
+
+---
+
+### 3. Editing Files with the `vim` Editor
+1. **Definition:** `vim` (Vi Improved) is a modal command-line text editor pre-installed or widely available on Linux servers.
+2. **Explanation:** Unlike graphical editors (Notepad/VS Code), Vim starts in **Normal (Command) mode**, where keystrokes act as commands rather than typed characters. You must switch to **Insert mode** to write text, then return to Normal mode to delete lines, save, or quit.
+3. **Why it is used:** Remote Linux servers (like AWS EC2 instances) have no GUI. Engineers use `vim` over SSH to edit configuration files, scripts, Dockerfiles, and manifests directly on servers.
+4. **How it works:**
+   - `vim filename` opens the file in **Normal mode** (nothing appears at the bottom left).
+   - Press `i` to enter **Insert mode** (`-- INSERT --` appears at the bottom left). Now you can type or paste text.
+   - Press `ESC` to leave Insert mode (`-- INSERT --` disappears).
+   - In Normal mode, press `dd` (double `d`) to delete the current line.
+   - Press `:` (`Shift + ;`, a **colon**, not a semicolon) to enter Command-Line mode at the bottom:
+     - `:w` – Write (save) changes without exiting.
+     - `:wq` – Write (save) and quit.
+     - `:q` – Quit without saving (discards unsaved work).
+     - `:q!` – Force quit without saving.
+     - `:wq!` – Force write and quit (used when Vim warns about a read-only file that you own).
+5. **Syntax and commands:**
+```bash
+# Open or create a file in Vim
+vim neeraj
+```
+Inside Vim:
+```text
+i       -> Enter Insert mode (start typing)
+ESC     -> Exit Insert mode (return to Normal mode)
+dd      -> Delete the current line (in Normal mode)
+:w      -> Save (write) the file
+:wq     -> Save (write) and quit
+:q      -> Quit (fails if unsaved changes exist)
+:q!     -> Force quit without saving
+:wq!    -> Force save and quit (overwrites read-only file if permitted)
+```
+6. **Practical examples:**
+   - Typing text in Insert mode and quitting without `:w` (`:q!`) leaves the file empty when checked with `cat`.
+   - When editing a file without write permission (`r-x`), Vim displays `Warning: Changing a readonly file` and refuses `:wq` unless forced with `:wq!`.
+   - When force-saving a file whose read permission was removed (`-wx`), Vim could not read the old content, overwrote the file with only the newly entered lines, and created a backup file ending with a tilde (`~`, e.g., `filename~`).
+7. **Real-world DevOps applications:** Editing `/etc/hosts`, `/etc/ssh/sshd_config`, Nginx configs, Kubernetes YAML files, and shell scripts on headless Linux servers.
+8. **Common mistakes:**
+   - Trying to type immediately after opening Vim without pressing `i` first.
+   - Typing `:wq` while still in Insert mode (it types the letters `:wq` directly into your file instead of running a command — always press `ESC` first).
+   - Pressing semicolon `;` instead of colon `:` (`Shift + ;`).
+   - Quitting with `:q!` and accidentally losing unsaved edits.
+9. **Important points to remember:**
+   - Always check the bottom-left corner of Vim: `-- INSERT --` means typing mode; blank means Normal mode.
+   - `w` = Write (save), `q` = Quit, `!` = Force.
+
+---
+
+### 4. Inodes (Index Nodes) and File Links (Hard Links vs. Soft Links)
+1. **Definition:**
+   - **Inode (Index Node):** A data structure in a Linux filesystem, identified by a unique number, that stores a file's **metadata** (owner, permissions, size, timestamps, link count, and pointers to actual data blocks on disk). Like a chapter number on a book's index page.
+   - **Link:** A reference that lets the same file data be accessed from multiple locations without duplicating the file's storage space.
+   - **Hard Link:** An additional filename that points directly to the **same inode** and underlying file data as the original file.
+   - **Soft Link (Symbolic Link / Symlink):** A special shortcut file with its **own separate inode** that points to the **file path/name** of the target file (similar to a Windows desktop shortcut).
+2. **Explanation:** Suppose a 100 MB file is needed in 4 different locations. Copying it 4 times wastes 400 MB of disk space and requires 4 manual edits whenever the content changes. Using links keeps disk usage at 100 MB and ensures changes made in one place automatically reflect everywhere.
+3. **Why it is used:** Saves disk space, eliminates duplicate maintenance, enables zero-downtime version switching (pointing a `current` symlink to a new release folder), and allows referencing shared configurations or libraries across locations.
+4. **How it works:**
+   - **Hard Link mechanics:** Both the original name and the hard link share the **exact same inode number** and metadata. If the original file is deleted, the inode and data stay alive because the remaining hard link still points to them. Hard links do **not** duplicate disk space.
+   - **Soft Link mechanics:** The soft link creates its **own inode and metadata**, storing only the path pointing to the original file. If the original file is deleted, the soft link remains on disk but becomes a **dangling (broken) link** that returns `"file not found"` when opened.
+   - **Real-world Inode troubleshooting mentioned in class:** A server can report a `"Disk full"` error even when disk space (`df -h`) looks available if the filesystem has run out of free inodes (check with `df -i`).
+5. **Syntax and commands:**
+   - **[Additional Clarification]:** The exact `ln` command syntax was not typed in this segment of the transcript; the standard Linux commands to practice are:
+```bash
+# Create a Hard Link (shares the same inode)
+ln original_file hardlink_file
+
+# Create a Soft (Symbolic) Link (creates a new inode pointing to path)
+ln -s original_file softlink_file
+
+# Verify inode numbers (first column shows inode ID)
+ls -li
+
+# Check inode usage on filesystems (troubleshoot "Disk full" inode exhaustion)
+df -i
+```
+6. **Practical examples:**
+   - Deleting the original file after creating a **hard link**: the hard link still opens and displays the full file content.
+   - Deleting the original file after creating a **soft link**: the soft link turns into a **dangling link** and fails with "No such file or directory" / "file not found" (just like deleting the target of a Windows shortcut).
+7. **Real-world DevOps applications:**
+   - **Nginx:** Sites are configured in `/etc/nginx/sites-available/` and enabled by creating soft links in `/etc/nginx/sites-enabled/`.
+   - **Deployments:** Pointing `/var/www/current` as a soft link to `/var/www/releases/v2.1` for instant rollbacks.
+   - **Troubleshooting:** Diagnosing `"No space left on device"` errors caused by millions of tiny files exhausting inodes (`df -i`).
+8. **Important differences & Technical Correction:**
+   - **Student misconception corrected in class:** Hard links share the **same inode**; soft links have a **different inode**.
+   - **[Technical Correction on Filesystem Boundaries]:** In class, a laptop D: drive and G: drive analogy was briefly used to explain same-system vs. cross-server links. In Linux specifically, **hard links cannot cross different filesystems or mount points (partitions)**—even on the same server—because each filesystem maintains its own independent inode table. Hard links only work within the **same filesystem/partition**. Soft links store a path string, so they work across different directories, partitions, mount points, and mounted network filesystems (e.g., NFS).
+9. **Common mistakes:**
+   - Confusing which link shares the same inode (Remember: **Hard = Same Inode**, **Soft = Different Inode**).
+   - Assuming deleting the original file deletes the soft link itself (it does not delete the link; it leaves a broken **dangling link**).
+   - Thinking a hard link duplicates disk space (a hard link to a 100 MB file uses 0 extra data blocks; total size remains 100 MB).
+   - Trying to create a hard link to a directory or across two mounted disks.
+10. **Important points to remember:**
+    - Hard link = same inode, survives original deletion, no directories, same filesystem only.
+    - Soft link = different inode, breaks (dangling) if original is deleted, supports directories, works across filesystems.
+
+---
+
+### 5. Searching Files with the `find` Command
+1. **Definition:** `find` is a Linux command used to recursively search for files and directories inside a specified directory tree based on criteria like filename, wildcard pattern, or file type.
+2. **Explanation:** In class, `find` was demonstrated searching inside the current directory (`.`) as well as a custom path, using exact filenames, partial names with the wildcard `*`, and file types.
+3. **Why it is used:** Large Linux servers have tens of thousands of files across nested folders. `find` locates config files, logs, or scripts without manually browsing every directory.
+4. **How it works:**
+   - The first argument after `find` is the **search path** (`.` means the current directory and all its subdirectories; `/path/to/dir` searches that specific directory).
+   - `-name` matches filenames. Without wildcards, it requires the **exact full filename**. Adding `*` (wildcard) matches zero or more unknown characters (e.g., `"*.txt"` matches any file ending in `.txt`).
+   - `-type` filters results by type (`f` for regular files, `d` for directories).
+   - Also briefly referenced in class: **Relative path** (starts from current directory, like `.`) vs. **Absolute path** (starts from root `/`, giving the exact full path).
+5. **Syntax and commands:**
+```bash
+# Find an exact file in the current directory and subdirectories
+find . -name "neeraj"
+
+# Find files matching a partial name using wildcard (*)
+find . -name "nee*"
+
+# Find all .txt files inside a specific path
+find /path/to/search -name "*.txt"
+
+# Find only regular files (-type f) or only directories (-type d)
+find . -type f -name "*.log"
+find . -type d -name "backup*"
+```
+6. **Practical examples:**
+   - Searching for a partial name without `*` returns nothing; adding `*` (e.g., `nee*`) finds all matching files.
+   - `find /path/to/search -name "*.txt"` looks inside `/path/to/search` for every file ending in `.txt`.
+7. **Real-world DevOps applications:** Finding large or old log files to clean up, locating `.conf` or `.yaml` files across `/etc` or project repositories, and automating cleanup scripts in cron jobs.
+8. **Common mistakes:**
+   - Writing a placeholder phrase like `path/to/search` literally—Linux will look for a real folder named `path` containing `to` containing `search`.
+   - Forgetting quotes around wildcard patterns like `"*.txt"`, which can cause the shell to expand `*` prematurely.
+   - Searching by partial filename without adding `*`.
+9. **Important points to remember:**
+   - `.` means current directory (and everything inside it).
+   - `*` matches any sequence of characters.
+
+---
+
+### 6. Renaming Files (`mv`) & Why File Extensions Do Not Matter in Linux
+1. **Definition:**
+   - `mv` (move): Renames a file/directory or moves it to a different location.
+   - **File Extension:** The suffix after a dot in a filename (e.g., `.txt`, `.py`, `.json`, `.mp3`, `.mp4`).
+2. **Explanation:** The instructor renamed a plain text file using `mv` to `.py`, `.json`, `.jasn`, `.pathnext`, `.mp3`, and `.mp4`, proving that Linux does not reject any extension, does not turn text into Python/JSON/music/video, and reads all of them identically with `cat`.
+3. **Why it is used:** Understanding this eliminates Windows habits where file extensions dictate how the OS treats a file.
+4. **How it works:**
+   - To the Linux kernel and CLI, a filename is just a string of characters—dots and suffixes have no special meaning to the OS.
+   - Extensions exist mainly as a **naming convention for humans** (and for GUI desktop apps or specific tools/interpreters that look for them) so engineers can recognize a file's purpose at a glance.
+   - **[Additional Clarification]:** Linux identifies actual file types by reading file contents/headers (magic bytes) using the `file <filename>` command, or by reading the shebang line (e.g., `#!/bin/bash`, `#!/usr/bin/env python3`) at the top of executable scripts.
+5. **Syntax and commands:**
+```bash
+# Rename a file using mv
+mv welcome.txt welcome.py
+mv welcome.py welcome.json
+mv welcome.json welcome.pathnext
+mv welcome.pathnext welcome.mp3
+
+# Content remains plain text regardless of extension
+cat welcome.mp3
+```
+6. **Practical examples:**
+   - Renaming a text file containing `"Welcome"` to `file.mp3` or `file.mp4` does not play audio or video; `cat` still prints `"Welcome"`.
+   - Giving a file a custom extension like `.pathnext` works with zero errors.
+7. **Real-world DevOps applications:** Writing shell scripts or Kubernetes/config files without extensions (e.g., `Dockerfile`, `Makefile`, `/etc/hosts`, `Jenkinsfile`) and knowing that renaming a corrupt file to `.json` does not validate JSON syntax.
+8. **Common mistakes:** Assuming Linux will automatically validate JSON syntax just because a file ends in `.json`, or assuming a file cannot run because it lacks `.sh`.
+9. **Important points to remember:**
+   - **In Linux, extensions do not matter to the OS**—they are for human readability.
+
+---
+
+### 7. Decoding `ls -la` Output (File Types, Link Count, `.` / `..`, & Extended Attributes `@`)
+1. **Definition:** `ls -la` lists all files (including hidden files starting with `.`) in long format, revealing file type, permissions, extended attributes, link count, owner, group, size, modification timestamp, and name.
+2. **Explanation:** In class, the instructor broke down the columns of `ls -la` from left to right:
+   ```text
+   -rw-r--r--@  1  pathnext  staff   120  Dec 03 09:40  myfile
+   drwxr-xr-x   3  pathnext  staff    96  Dec 03 09:42  myfolder
+   ```
+   - **Column 1 – First Character (File Type):**
+     - `-` (hyphen/blank): Regular file.
+     - `d`: Directory (folder).
+     - *(Additional Clarification: `l` indicates a soft/symbolic link.)*
+   - **Column 1 – Next 9 Characters (Permissions):** Divided into 3 groups of 3 characters: Owner (`u`), Group (`g`), Others (`o`).
+   - **Optional `@` Symbol (macOS Extended Attributes):** Seen on the instructor's macOS terminal after the 9 permission characters (e.g., `-rw-r--r--@`). It indicates extra macOS metadata attached to the file (such as `com.apple.FinderInfo`, `com.apple.lastuseddate#PS`, or `com.apple.quarantine`). Not needed for Linux interviews; just recognize what `@` means if you see it on a Mac.
+   - **Column 2 (Link Count):** Number of hard links pointing to the entry.
+     - **[Technical Clarification]:** The instructor demonstrated on macOS, where creating a file (`touch`) inside a directory increased the directory's link count from `2` to `3` (macOS reports total directory entry count). On standard **Linux filesystems (ext4/XFS on EC2)**, an empty directory starts with a link count of `2` (`.` and itself) and increases only when **subdirectories** are created inside it—regular files added inside do not increase a Linux directory's link count.
+   - **Column 3 (Owner):** The user who owns the file (e.g., `pathnext`).
+   - **Column 4 (Group):** The group assigned to the file (e.g., `staff` on macOS; covered in upcoming sessions).
+   - **Column 5 (Size):** Size of the file in bytes.
+   - **Column 6 (Timestamp):** Last modified date and time (e.g., `09:40` vs. `09:42`).
+   - **Special Directories `.` and `..`:**
+     - `.` = Current directory (shown with `d`).
+     - `..` = Parent directory (shown with `d`; same `..` used in `cd ..`).
+3. **Syntax and commands:**
+```bash
+# Show all files (including hidden ., ..) in long format
+ls -la
+
+# Inspect macOS extended attributes (only relevant on macOS when @ appears)
+xattr -l filename
+```
+4. **Real-world DevOps applications:** Auditing file ownership, verifying directory vs. file types, checking exact file modification timestamps during incident investigations, and spotting oversized files.
+
+---
+
+### 8. Linux File Permissions, `umask`, and `chmod`
+1. **Definition:**
+   - **Permissions:** Access controls specifying who can **Read (`r`)**, **Write (`w`)**, and **Execute (`x`)** a file or directory.
+   - **`umask` (User File Creation Mask):** A default mask subtracted from base permissions whenever a new file or directory is created.
+   - **`chmod` (Change Mode):** The command used to modify permissions on files and directories.
+2. **Explanation:** Every permission has a fixed numeric (octal) value that is summed for each of the three user classes (Owner, Group, Others):
+   - **Read (`r`) = `4`**
+   - **Write (`w`) = `2`**
+   - **Execute (`x`) = `1`**
+   - **No permission (`-`) = `0`**
+   - Combine values by adding them: e.g., `rwx = 4+2+1 = 7`, `rw- = 4+2 = 6`, `r-x = 4+1 = 5`, `r-- = 4`, `-wx = 2+1 = 3`, `--x = 1`.
+3. **Why it is used:** Linux is a multi-user operating system. Strict permissions prevent accidental edits, block unauthorized users from reading secrets (like SSH keys or `.env` files), and control which scripts/programs are allowed to run.
+4. **How it works:**
+   - **Default Permissions with `umask` (`022`):**
+     - Base default for **Directories**: `777` -> minus default `umask` `022` = **`755`** (`drwxr-xr-x`).
+     - Base default for **Files**: `666` -> minus default `umask` `022` = **`644`** (`-rw-r--r--`).
+     - Check your current umask anytime by running `umask`.
+   - **Changing Permissions with `chmod`:**
+     - **Numeric (Octal) Mode:** Pass a 3-digit number (Owner, Group, Others), e.g., `chmod 731 myfile` gives Owner `rwx` (`7`), Group `-wx` (`3`), Others `--x` (`1`).
+     - **Symbolic Mode:** Pass user/operator/permission letters (confirmed in class), e.g., `chmod u=rwx myfile`.
+5. **Syntax and commands:**
+```bash
+# View current umask value
+umask
+
+# Change permissions using numeric (octal) mode
+chmod 755 myfile          # rwxr-xr-x
+chmod 731 myfile          # rwx-wx--x
+chmod 531 myfile          # r-x-wx--x (removed owner write: 7 - 2 = 5)
+chmod 331 myfile          # -wx-wx--x (removed owner read, kept write+exec)
+chmod 644 myfile          # rw-r--r--
+
+# Change permissions using symbolic mode
+chmod u=rwx myfile        # Set owner (u) to rwx
+chmod u-w myfile          # Remove write from owner
+chmod +x script.sh        # Add execute permission
+```
+6. **Practical examples (from class demonstrations):**
+   - Starting file permission: `-rw-r--r--` (`644`).
+   - Running `chmod 731 myfile` changed permissions to `-rwx-wx--x` (`7 = rwx`, `3 = -wx`, `1 = --x`).
+   - Removing write permission from owner (`chmod 531 myfile` -> `-r-x-wx--x`): opening in Vim displayed `Read only` / `Warning: Changing a readonly file`. Normal `:wq` was blocked, while `:wq!` forced an overwrite because the user owned the file.
+   - Removing read permission (`chmod 331 myfile` -> `--wx-wx--x`): `cat myfile` returned **`Permission denied`**. Opening in Vim also reported `Permission denied` and could not load the old lines; forcing a save wiped the previous lines and created a tilde backup file (`myfile~`).
+   - Running `rm myfile~` succeeded **even without read permission on that file**.
+     - **[Additional Clarification]:** Deleting a file in Linux depends on having **write (`w`) and execute (`x`) permissions on the parent directory**, not permissions on the file itself.
+7. **Real-world DevOps applications:** Setting SSH private keys to `chmod 400 key.pem` (required by AWS EC2 SSH), making deployment/CI scripts executable (`chmod 755 deploy.sh` or `chmod +x deploy.sh`), and restricting database/app config secrets (`chmod 600 .env`).
+8. **Technical Correction (Read/Write/Execute Dependencies):**
+   - **[Technical Correction]:** During class, it was briefly remarked that "read permission is necessary for writing, and write is necessary for executing." To avoid confusion in interviews:
+     - **Writing without Read:** Interactive editors like `vim` need `r` to display existing content before saving, which is why Vim failed to load the file. However, at the Linux OS level, a write-only file (`-w-`) *can* still be written/appended to via shell redirection (e.g., `echo "hello" >> myfile`).
+     - **Executing without Write:** You do **not** need write (`w`) permission to execute a file. Compiled binaries need only `x` (`1`), and interpreted scripts (like `.sh` or `.py`) need **read + execute (`r-x` = `5`)**. In production, scripts are commonly given `555` or `755` so users can run them without being able to alter the code.
+9. **Common mistakes:**
+   - Misremembering numeric values (`r=4`, `w=2`, `x=1`).
+   - Granting `chmod 777` to everything to "fix" permission errors (major security risk in DevOps).
+   - Assuming removing write/read permissions on a file prevents someone with directory write access from deleting it with `rm`.
+10. **Important points to remember:**
+    - `r = 4`, `w = 2`, `x = 1` (frequently asked in interviews).
+    - Default `umask` = `022` -> Default Directory = `755`, Default File = `644`.
+
+---
+
+## Practical Commands Reference
+
+### 1. `head` and `tail`
+```bash
+# Syntax
+head [-n COUNT] <filename>
+tail [-n COUNT] <filename>
+
+# Examples
+head -5 neeraj
+tail -50 neeraj
+tail neeraj
+```
+- **What it does:** Displays the first (`head`) or last (`tail`) lines of a file.
+- **Arguments & Options:** `-5` or `-n 5` specifies the exact number of lines (defaults to `10` if omitted).
+- **Precautions:** Safe, read-only commands.
+
+### 2. `vim`
+```bash
+# Syntax & Example
+vim neeraj
+```
+- **What it does:** Opens a file in the Vim modal text editor (creates a new file if it does not exist when saved).
+- **Key Shortcuts:** `i` (Insert mode), `ESC` (Normal mode), `dd` (delete line), `:w` (save), `:wq` (save & quit), `:q!` (force quit without saving), `:wq!` (force save & quit).
+- **Precautions:** Always press `ESC` before typing `:w` or `:wq`. Using `:q!` permanently discards unsaved changes.
+
+### 3. `ln` and `ln -s` (Hard & Soft Links)
+```bash
+# Syntax & Examples
+ln original.txt hardlink.txt        # Hard link (same inode)
+ln -s original.txt softlink.txt     # Soft/symbolic link (different inode)
+ls -li                              # View inode numbers
+```
+- **What it does:** Creates a hard link (`ln`) or symbolic/soft link (`ln -s`) pointing to an existing file.
+- **Arguments & Options:** `-s` creates a symbolic (soft) link.
+- **Precautions:** Deleting the original file breaks soft links (dangling links). Hard links only work within the same filesystem and not on directories.
+
+### 4. `find`
+```bash
+# Syntax
+find <path> -name "<pattern>" [-type f|d]
+
+# Examples
+find . -name "neeraj"
+find . -name "nee*"
+find /var/log -type f -name "*.log"
+```
+- **What it does:** Recursively searches for files and directories matching the given criteria.
+- **Arguments & Options:**
+  - `.` – Search starting from the current directory.
+  - `-name "<pattern>"` – Match filename (supports `*` wildcard).
+  - `-type f` / `-type d` – Filter by regular file (`f`) or directory (`d`).
+- **Precautions:** Wrap wildcard patterns in quotes (`"*.txt"`) so the shell passes `*` directly to `find`.
+
+### 5. `mv`
+```bash
+# Syntax
+mv <old_name> <new_name>
+
+# Example
+mv neeraj.txt neeraj.json
+```
+- **What it does:** Renames a file/directory or moves it to another path.
+- **Precautions:** If `<new_name>` already exists, `mv` silently overwrites it by default (use `mv -i` to prompt before overwriting).
+
+### 6. `chmod` and `umask`
+```bash
+# Syntax
+chmod <octal_or_symbolic_mode> <filename>
+umask
+
+# Examples
+chmod 755 script.sh
+chmod 731 myfile
+chmod 644 notes.txt
+chmod u=rwx myfile
+umask
+```
+- **What it does:** `chmod` modifies file/directory permissions; `umask` displays the default permission mask (`022`).
+- **Arguments & Options:** Three octal digits represent Owner, Group, and Others (`r=4`, `w=2`, `x=1`); symbolic mode uses `u`/`g`/`o`/`a` with `=`, `+`, or `-`.
+- **Precautions:** Avoid `chmod 777` in production environments. Removing `r` from a file prevents reading/loading it cleanly in `cat` or `vim`.
+
+### 7. `rm`
+```bash
+# Syntax & Example
+rm myfile~
+```
+- **What it does:** Permanently removes a file from the filesystem.
+- **Precautions:** There is **no Recycle Bin** in Linux CLI; deleted files are gone permanently. Double-check filenames before running `rm`.
+
+---
+
+## Comparisons
+
+### 1. Hard Link vs. Soft Link (Symbolic Link)
+| Feature | Hard Link (`ln`) | Soft Link / Symlink (`ln -s`) |
+| :--- | :--- | :--- |
+| **Concept** | Another name for the exact same file data | Shortcut pointing to the target file's path |
+| **Inode Number** | **Same inode** as original file | **Different inode** (has its own metadata) |
+| **If Original File is Deleted** | **Still works** (data stays alive) | **Breaks** (becomes a dangling link / "file not found") |
+| **Directories Supported?** | No (generally not allowed) | Yes (allowed) |
+| **Across Different Filesystems / Servers?** | No (same filesystem/partition only) | Yes (works

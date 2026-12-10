@@ -1,0 +1,487 @@
+# Day 02 – AWS EC2 Linux Setup, SSH Access, OS/Kernel Basics, UI vs CLI & Linux Directory Navigation
+**Date:** 02 December 2026
+
+
+---
+
+## Detailed Technical Notes
+
+### 1. Creating an AWS EC2 Linux Instance (Jump Server)
+1. **Definition:** Amazon EC2 (Elastic Compute Cloud) is an AWS service that provides virtual servers (instances) in the cloud. A **Jump Server** is a persistent Linux server used as a central starting point to practice commands and connect to other infrastructure.
+2. **Explanation:** Before learning Linux commands in depth, you must know how to launch and connect to a Linux server on AWS. In class, an Amazon Linux `t3.micro` instance named `Pathnext` was launched in the **Mumbai** region.
+3. **Why it is used:** Most production DevOps environments run on cloud Linux servers rather than local laptops. Creating a dedicated EC2 jump server gives every learner a real Linux environment.
+4. **How it works:**
+   - **Name:** Give the instance a recognizable name (e.g., `Pathnext`).
+   - **OS / AMI:** Leave the default **Amazon Linux** selection as is.
+   - **Instance Type:** Select **`t3.micro`** (Free Tier eligible).
+   - **Key Pair:** Click **Create new key pair**, enter a name (e.g., `pathnext` or `Neeraj`), keep **RSA** and **`.pem`** selected, and download the key file (typically saved in `Downloads`).
+   - **Network / Security Group:** Leave network/subnet defaults as is. Do **not** click "Create security group" initially—select **Select existing security group** and choose the **`default`** security group.
+   - **Storage:** Keep the default **8 GB** volume unchanged.
+   - Click **Launch instance**.
+5. **Real-world DevOps applications:** DevOps engineers launch EC2 instances as jump/bastion hosts, application servers, build agents, and testing nodes across AWS regions.
+6. **Common mistakes:**
+   - Creating a brand-new key pair for every single EC2 instance. You only need to create a key pair **once**, save the `.pem` file securely, and reuse it for future Linux machines.
+   - Selecting `.ppk` instead of `.pem` when connecting from Terminal, CMD, or PowerShell.
+   - Forgetting to **Stop** the EC2 instance when practice is over, which wastes Free Tier hours or incurs charges.
+7. **Important points to remember:**
+   - Always stop your jump server via **EC2 -> Select Instance -> Instance State -> Stop instance** when you are done, and **Start instance** when you need it again.
+   - **Dynamic Public IP Rule:** Every time you stop and start an EC2 instance, its **Public IP address changes** (unless an Elastic IP is attached). Always copy the new IP before reconnecting.
+
+---
+
+### 2. Configuring Security Group Inbound Rules & Connecting via SSH
+1. **Definition:**
+   - **Security Group:** A virtual firewall in AWS that controls inbound (incoming) and outbound (outgoing) network traffic for an EC2 instance.
+   - **SSH (Secure Shell):** A network protocol used to securely log in to and run commands on a remote Linux server over the command line.
+   - **`chmod 400`:** A Linux/macOS permission command that sets a private key file to read-only for the file owner.
+2. **Explanation:** After launching the EC2 instance, connecting directly may fail until the Security Group allows your IP address and the `.pem` file has strict read-only permissions (`chmod 400`).
+3. **Why it is used:** AWS blocks unauthorized inbound connections by default, and SSH refuses to use private keys that are readable by other users on your computer.
+4. **How it works:**
+   - **Security Group setup:** Open the instance's `default` Security Group -> Edit **Inbound rules** -> Change source from `Anywhere-IPv4` (`0.0.0.0/0`) to **`My IP`** so only your machine can connect -> Save rules.
+     - **[Security Best Practice Clarification]:** In class, the rule was edited on the default Security Group using `My IP` (mentioning All Traffic). In production DevOps environments, restrict inbound rules strictly to **SSH (TCP Port 22)** from **`My IP`** rather than allowing All Traffic.
+   - **SSH connection:** Navigate to the folder containing your `.pem` file, apply `chmod 400`, and run the SSH command copied from the EC2 **Connect -> SSH client** tab.
+   - On first login, type `yes` to confirm the server fingerprint.
+5. **Syntax and commands:**
+```bash
+# 1. Navigate to the folder where your .pem file was downloaded
+cd Downloads
+
+# 2. Restrict permissions on the private key file (read-only for owner)
+chmod 400 pathnext.pem
+
+# 3. Connect to the EC2 instance (copy exact command from AWS SSH client tab)
+ssh -i "pathnext.pem" ec2-user@<EC2-PUBLIC-IP-OR-DNS>
+
+# 4. Exit the remote EC2 server and return to your local terminal
+exit
+```
+6. **Practical examples:**
+   - **Confirming you are inside the EC2 server:** Once connected, the terminal displays the Amazon Linux ASCII bird logo and changes the prompt to `ec2-user@ip-...` instead of your local laptop name.
+   - **Windows users:** Use **CMD** or **PowerShell** directly with `ssh -i`—**do not use PuTTY**.
+     - **[Additional Clarification]:** On Windows CMD/PowerShell, `chmod 400` is a Linux/macOS command and is not built into CMD. Modern Windows OpenSSH accepts `.pem` keys directly from `Downloads` if permissions are restricted to your user account (or adjusted via File Properties -> Security / `icacls`).
+7. **Real-world DevOps applications:** Securely accessing cloud servers, bastion hosts, and production nodes from laptops or CI/CD runners using SSH keys instead of passwords.
+8. **Common mistakes:**
+   - Running `ssh -i pathnext.pem ...` from a directory where `pathnext.pem` is **not** located.
+   - Skipping `chmod 400` on macOS/Linux, causing SSH to reject the key ("unprotected private key file").
+   - Forgetting to update the Security Group when your home/office IP changes.
+   - Using the old Public IP after stopping and restarting the EC2 instance.
+9. **Important points to remember:**
+   - Always check the **EC2 Connect -> SSH client** tab for the exact username (`ec2-user` for Amazon Linux) and command.
+   - Use **CMD** or **PowerShell** on Windows (not PuTTY) to run SSH into your Linux jump server.
+
+---
+
+### 3. Computer Architecture Basics (Hardware, OS, Kernel, Applications & Binary)
+1. **Definition:**
+   - **Hardware:** Physical computer components you can see and touch (CPU, RAM, disk, keyboard).
+   - **Operating System (OS):** System software (Linux, Windows, macOS) that manages hardware and runs applications.
+   - **Kernel:** The core component inside the OS that directly communicates between software applications and physical hardware.
+   - **Binary (`0` and `1`):** The only machine language a computer and its kernel natively understand.
+2. **Explanation:** When a user interacts with an application via UI or CLI, the OS and Kernel translate those instructions into combinations of `0`s and `1`s so the hardware can execute them.
+3. **Why it is used:** Humans cannot write raw binary (`010101...`) directly; the OS and Kernel act as translators between human instructions and hardware execution.
+4. **How it works (Postal PIN Code Analogy from Class):**
+   - To a regular person, a PIN code is just a 6-digit number.
+   - To postal workers, each digit decodes into a specific **State -> City -> Area**.
+   - Similarly, computers decode combinations of `0` and `1` into exact operations. Both UI clicks and CLI commands ultimately convert into `0` and `1` for the computer.
+5. **Important points to remember:**
+   - Layer order: **User -> UI / CLI -> Applications -> Operating System (Kernel) -> Hardware**.
+   - Both UI and CLI send the exact same underlying work to the OS/Kernel in binary (`0` and `1`).
+
+---
+
+### 4. UI (GUI) vs. CLI Across Operating Systems (Windows, Linux, macOS)
+1. **Definition:**
+   - **UI / GUI (User Interface / Graphical User Interface):** Visual interface with windows, icons, folders, and mouse clicks designed for human convenience.
+   - **CLI (Command Line Interface):** Text-based terminal interface where instructions are typed directly as commands.
+2. **Explanation:** A very common beginner misconception is thinking "black screen = Linux" and "visual icons = Windows." In reality, **Windows, Linux, and macOS all have BOTH UI and CLI**. Linux simply focuses heavily on CLI performance and server workloads rather than UI aesthetics.
+3. **Why CLI is used in DevOps:**
+   - **Bulk speed & automation:** Creating 100 folders in UI requires clicking 100 times; CLI can create 1 to 100+ items instantly with a single command.
+   - **Linux server dominance:** Around 90% of servers run Linux (only ~9–10% run Windows), and servers are managed primarily over CLI.
+   - **Security & lightweight performance:** Linux servers avoid heavy graphical overhead and are widely considered more secure than Windows for server environments.
+4. **Practical examples:**
+   - Opening a folder in Finder/File Explorer and switching between icon view and detailed list view corresponds to running `ls` (names only) vs. `ls -l` (detailed view) in the terminal.
+   - Creating a `DevOps` folder via Right-Click -> New Folder in UI produces the exact same folder as running `mkdir DevOps` in CLI.
+5. **Common mistakes:**
+   - Assuming any black terminal screen is Linux (Windows CMD/PowerShell and macOS Terminal are also CLIs).
+   - Assuming Linux has no UI at all (Linux does support UI/desktop environments, though DevOps engineers rarely use them on servers).
+6. **Important points to remember:**
+   - Black screen = **CLI** (not automatically Linux).
+   - Visual interface = **UI** (not automatically Windows).
+   - Both UI and CLI manage the exact same files and folders on the system.
+
+---
+
+### 5. Cross-Platform CLI Demo: Windows CMD vs. Linux & Network Check (`ping`)
+1. **Definition:**
+   - **`ping`:** A CLI networking utility available on Windows, Linux, and macOS that checks whether a remote server/website is reachable and measures response time in milliseconds (ms).
+2. **Explanation:** To prove that Windows also has a working CLI, the class opened Windows **CMD** and ran `ping google.com`, receiving live byte replies and latency in milliseconds ("Are you alive?"). A live troubleshooting demo also showed how Windows CMD commands compare to Linux commands and how to check folder paths when a created directory seems "missing."
+3. **Why it is used:** Knowing basic Windows CMD equivalents helps Windows users navigate to their `.pem` keys and verify paths before connecting to Linux servers, while `ping` is a core network connectivity check.
+4. **Syntax and commands:**
+```bash
+# Test connectivity to Google (works in Windows CMD, PowerShell, Linux, macOS)
+ping google.com
+
+# Windows CMD: Print current working directory
+cd
+echo %cd%
+
+# Windows CMD: List files and folders in current directory
+dir
+
+# Windows CMD & Linux: Create a new directory
+mkdir DevOps
+```
+5. **Practical examples (Live Path Mismatch Troubleshooting):**
+   - A student ran `mkdir DevOps` in Windows CMD and could not see it in their normal `Downloads` folder.
+   - Running `cd` in CMD revealed the terminal was actually inside `C:\Windows\System32\Downloads\DevOps`.
+   - Navigating File Explorer to that exact path confirmed the `DevOps` folder existed in both UI and CLI, and creating a new folder in UI immediately appeared when running `dir` in CMD.
+6. **Real-world DevOps applications:** Checking server reachability with `ping`, troubleshooting local vs. remote file paths, and using AI tools (like ChatGPT) to look up OS-specific syntax quickly so you stay independent during troubleshooting.
+7. **Common mistakes:**
+   - Trying to run Linux-only commands (`ls`, `pwd`) inside Windows **CMD** (CMD uses `dir` and `cd` / `echo %cd%`, whereas PowerShell supports `ls` and `pwd` aliases).
+   - Running `mkdir` without checking your current working directory first, causing folders to be created in `C:\Windows\System32` (common when CMD is opened as Administrator).
+8. **Important points to remember:**
+   - Always verify your current path (`pwd` in Linux, `cd` in Windows CMD) before creating or searching for files.
+   - Learn how to ask precise questions (e.g., to ChatGPT) when you hit an OS command error so you can troubleshoot independently.
+
+---
+
+### 6. Core Linux Navigation, Directory Creation & Brief `grep` Preview
+1. **Definition:**
+   - **`pwd`:** Print Working Directory (also referred to as Present Working Directory) — prints the full path of your current location.
+   - **`ls`:** Lists files and directories in the current folder.
+   - **`mkdir`:** Make Directory — creates one or more new folders.
+   - **`cd`:** Change Directory — moves between folders in the filesystem.
+   - **`grep` (brief preview):** Filters command output to show only lines matching a search word (covered in depth in later sessions).
+2. **Explanation:** Navigating the Linux filesystem relies on knowing where you are (`pwd`), seeing what is there (`ls` / `ls -l`), moving into or out of folders (`cd`, `cd ..`), and creating directories (`mkdir`).
+3. **Syntax and commands:**
+```bash
+# Print full path of current directory
+pwd
+
+# List files/folders (names only)
+ls
+
+# List files/folders with detailed info (permissions, owner, size, date)
+ls -l
+
+# List all files including hidden files with details
+ls -la
+
+# Create a new directory
+mkdir DevOps
+
+# Move into a directory
+cd DevOps
+
+# Return directly to the logged-in user's home directory
+cd
+
+# Move one directory level up (back)
+cd ..
+
+# Move two directory levels up (back)
+cd ../..
+
+# Brief preview: Filter directory listing to show only entries containing "offer"
+ls | grep offer
+```
+4. **Practical examples:**
+   - Running `cd` with no folder name jumped immediately from a deep subfolder back to the user's home directory (`/Users/pathnext`).
+   - Running `cd ../..` moved two folders back to `Downloads`.
+   - Running `ls | grep offer` filtered a crowded `Downloads` folder so only entries containing `offer` were displayed on screen.
+5. **Real-world DevOps applications:** Navigating server directories (`/var/log`, `/etc`, `/opt`), verifying paths before editing config files or deploying builds, and filtering large directory outputs.
+6. **Important points to remember:**
+   - `cd` alone always brings you back to your user's home directory.
+   - `..` always refers to the parent directory (one step back); chain `../..` to move multiple levels up.
+
+---
+
+### 7. Forward Slash (`/`), Spaces as Arguments, Backslash Escaping (`\ `) & Nested Directories
+1. **Definition:**
+   - **Forward Slash (`/`):** Path separator indicating hierarchy ("inside" a directory).
+   - **Command Argument:** A value passed to a command, separated by spaces.
+   - **Backslash + Space (`\ `):** Escape sequence telling Linux to treat the space as part of the filename ("to be continued") instead of splitting into a new argument.
+2. **Explanation:** In Linux CLI, spaces separate command arguments. For example, in `npm run build`, `npm` receives `run` and `build` as separate instructions/arguments. Because of this, typing `cd offer screenshot 2026` makes Linux think you passed **three separate directory arguments** (`offer`, `screenshot`, `2026`), causing a **`Too many arguments`** error.
+3. **Why it is used:** Knowing the difference between `/` (nested folders) and `\ ` (spaces inside a single folder name) prevents path navigation errors on real servers and local machines.
+4. **How it works:**
+   - `cd offer/screenshot/2026` tells Linux: `2026` is **inside** `screenshot`, which is **inside** `offer` (three nested folders).
+   - `cd offer\ screenshot\ 2026` tells Linux: "offer (to be continued) screenshot (to be continued) 2026" — **one single folder** whose name contains spaces.
+   - **[Additional Clarification]:** Putting quotes around a name with spaces (e.g., `cd "offer screenshot 2026"`) achieves the same result as `\ ` and is also widely used in Linux shell scripting.
+5. **Syntax and commands:**
+```bash
+# WRONG: Causes "Too many arguments" error because spaces split arguments
+cd offer screenshot 2026
+
+# CORRECT: Escape each space with a backslash (\ ) for a single folder with spaces
+cd offer\ screenshot\ 2026
+
+# ALSO VALID (Additional Clarification): Use double quotes
+cd "offer screenshot 2026"
+
+# Nested directories (folder inside folder) use forward slashes (/)
+mkdir offer
+cd offer
+mkdir screen
+cd screen
+# Full relative path from parent: cd offer/screen
+```
+6. **Practical examples:**
+   - When the folder was named `offer screenshot 2026`, typing `cd offer screenshot 2026` returned `Too many arguments`.
+   - Using `cd offer\ screenshot\ 2026` entered the directory cleanly.
+   - Trying to enter `offer\ screenshot\ 2026` when already inside it (or misspelling `screenshot` as `screenshoot` / missing a letter) produced **`No such file or directory`**, resolved by checking spelling and stepping back one level with `cd ..`.
+   - Finally, the instructor created a new directory `offer` (`mkdir offer`), entered it (`cd offer`), and created `screen` inside it (`mkdir screen`) to demonstrate real nested directories (`offer/screen`) versus a single folder with spaces.
+7. **Real-world DevOps applications:** Writing reliable Bash scripts, Dockerfiles, and CI/CD pipelines where unescaped spaces in file paths frequently break automated builds.
+8. **Common mistakes:**
+   - Putting spaces in Linux file and folder names—**best practice is to keep names short and avoid spaces** (use underscores `_` or hyphens `-` instead).
+   - Confusing forward slash (`/`) with backslash (`\`).
+   - Typos in folder names causing `No such file or directory`.
+   - Trying to `cd` into a folder while already inside that folder instead of running `cd ..` first.
+9. **Important points to remember:**
+   - `/` = **inside** (parent/child folder hierarchy).
+   - `\ ` = **"to be continued"** (escapes a space inside a single folder/file name).
+   - Space without `\` = separates **multiple arguments** (e.g., `npm run build`).
+   - Best practice: **Avoid spaces in Linux file and folder names.**
+
+---
+
+## Practical Commands Reference
+
+### 1. `chmod 400` (Set Key Pair Permissions)
+```bash
+# Syntax
+chmod 400 <key-file.pem>
+
+# Example
+chmod 400 pathnext.pem
+```
+- **What it does:** Sets file permissions to read-only for the owner (`400`), removing access for group and others.
+- **Arguments & Options:** `400` = owner read-only permission; `<key-file.pem>` = your downloaded AWS private key.
+- **Precautions:** Must be run from the folder containing the `.pem` file (or with its full path). Required on Linux/macOS before SSH will accept the key.
+
+### 2. `ssh -i` (Connect to Remote EC2 Linux Server)
+```bash
+# Syntax
+ssh -i "<key-file.pem>" <username>@<public-ip-or-dns>
+
+# Example
+ssh -i "pathnext.pem" ec2-user@13.232.10.25
+```
+- **What it does:** Opens a secure remote terminal session into an EC2 Linux server.
+- **Arguments & Options:**
+  - `-i`: Specifies the identity (private key `.pem`) file.
+  - `ec2-user`: Default username for Amazon Linux instances.
+- **Precautions:** Ensure your EC2 Security Group allows your IP, verify you are using the latest Public IP after any stop/start, and type `yes` on the first-time host prompt.
+
+### 3. `ping` (Test Network Connectivity)
+```bash
+# Syntax
+ping <hostname-or-ip>
+
+# Example
+ping google.com
+```
+- **What it does:** Sends test packets to a destination to confirm it is reachable ("alive") and reports response time in milliseconds.
+- **Arguments & Options:** `<hostname-or-ip>` = target domain or IP address.
+- **Precautions:** On Windows CMD, `ping` stops automatically after 4 replies; on Linux/macOS, it runs continuously until you press `Ctrl + C`.
+
+### 4. `pwd` (Linux) vs. `cd` / `echo %cd%` (Windows CMD)
+```bash
+# Linux / macOS
+pwd
+
+# Windows CMD
+cd
+echo %cd%
+```
+- **What it does:** Prints the exact current working directory path.
+- **Precautions:** Always run this before creating or searching for files to avoid working in the wrong directory (like `C:\Windows\System32`).
+
+### 5. `ls` (Linux) vs. `dir` (Windows CMD)
+```bash
+# Linux / macOS
+ls
+ls -l
+ls -la
+
+# Windows CMD
+dir
+```
+- **What it does:** Lists files and folders in the current directory.
+- **Arguments & Options (Linux):**
+  - `-l`: Detailed long listing (permissions, owner, size, modified date).
+  - `-a`: Includes hidden files starting with `.`.
+- **Precautions:** `ls` does not work in classic Windows CMD (use `dir` in CMD or switch to PowerShell/Linux).
+
+### 6. `mkdir` (Create Directory)
+```bash
+# Syntax
+mkdir <directory-name>
+
+# Examples
+mkdir DevOps
+mkdir offer
+```
+- **What it does:** Creates a new folder in the current directory (works in Linux, macOS, and Windows).
+- **Precautions:** Avoid spaces in folder names; otherwise `mkdir offer screenshot` will create **two separate folders** (`offer` and `screenshot`) instead of one.
+
+### 7. `cd` (Change Directory)
+```bash
+# Syntax & Examples
+cd DevOps                      # Move into DevOps folder
+cd                             # Jump to user's home directory
+cd ..                          # Move one directory back
+cd ../..                       # Move two directories back
+cd offer\ screenshot\ 2026     # Move into a folder containing spaces
+```
+- **What it does:** Navigates between directories in the filesystem.
+- **Precautions:** Linux paths are case-sensitive and exact; typos trigger `No such file or directory`, and unescaped spaces trigger `Too many arguments`.
+
+### 8. `exit` (Close Shell / SSH Session)
+```bash
+# Syntax & Example
+exit
+```
+- **What it does:** Logs out of the remote EC2 SSH session (or closes the local terminal window).
+- **Precautions:** Double-check which prompt you are in (`ec2-user@...` vs local) before running `exit`.
+
+---
+
+## Comparisons
+
+### 1. UI (GUI) vs. CLI
+| Feature | UI / GUI (Graphical User Interface) | CLI (Command Line Interface) |
+| :--- | :--- | :--- |
+| **Interaction Style** | Mouse clicks, icons, menus, visual windows | Typed text commands in a terminal |
+| **Bulk Operations (e.g., 100 folders)** | Slow and repetitive (manual one-by-one clicking) | Instant and repeatable with a single command/script |
+| **Server Usage in Industry** | Rarely used on Linux production servers | Standard for ~90% of servers (Linux-based) |
+| **OS Availability** | Available on Windows, macOS, and Linux | Available on Windows (CMD/PowerShell), macOS, and Linux |
+| **Underlying Machine Translation** | Translated by OS/Kernel into `0` and `1` | Translated by OS/Kernel into `0` and `1` |
+
+### 2. Linux CLI vs. Windows CMD Equivalent Commands
+| Task | Linux / macOS Terminal | Windows CMD |
+| :--- | :--- | :--- |
+| **Print current directory** | `pwd` | `cd` or `echo %cd%` |
+| **List directory contents** | `ls` / `ls -l` | `dir` |
+| **Create a folder** | `mkdir DevOps` | `mkdir DevOps` |
+| **Change directory** | `cd DevOps` / `cd ..` | `cd DevOps` / `cd ..` |
+| **Check connectivity** | `ping google.com` | `ping google.com` |
+| **Connect to EC2 via SSH** | `ssh -i key.pem ec2-user@<ip>` | `ssh -i key.pem ec2-user@<ip>` |
+
+### 3. Forward Slash (`/`) vs. Backslash + Space (`\ `) vs. Unescaped Space
+| Syntax | Meaning in Linux CLI | Example | Result |
+| :--- | :--- | :--- | :--- |
+| `/` (Forward slash) | "Inside" — separates nested directories | `cd offer/screen` | Enters `screen` inside `offer` |
+| `\ ` (Backslash + space) | "To be continued" — literal space in one name | `cd offer\ screenshot\ 2026` | Enters one folder named `offer screenshot 2026` |
+| ` ` (Unescaped space) | Separates distinct command arguments | `cd offer screenshot 2026` | Fails with `Too many arguments` |
+
+### 4. Local Machine vs. Remote AWS EC2 Server
+| Indicator | Local Machine (Laptop) | AWS EC2 Linux Server |
+| :--- | :--- | :--- |
+| **Terminal Prompt** | Local username / computer name | `ec2-user@ip-...` |
+| **Login Screen** | Standard local shell | Amazon Linux ASCII bird banner |
+| **SSH Requirement** | None (direct access) | Requires `.pem` key, Security Group rule, and current Public IP |
+
+---
+
+## Practical Workflows
+
+### Workflow 1: Launching an AWS EC2 Linux Jump Server & Connecting via SSH
+1. Log in to the AWS Management Console and select the **Mumbai** region.
+2. Open **EC2** -> Click **Launch instance**.
+3. Configure the instance:
+   - **Name:** `Pathnext`
+   - **AMI:** Amazon Linux (default)
+   - **Instance type:** `t3.micro`
+   - **Key pair:** Create new key pair (RSA, `.pem`) once and download it to `Downloads` (or select your existing `.pem` key pair).
+   - **Network settings:** Choose **Select existing security group** -> pick **`default`**.
+   - **Storage:** Keep default **8 GB**.
+4. Click **Launch instance**, then click the instance ID once created.
+5. Open the instance's **Security Group** -> Edit **Inbound rules** -> Set source to **`My IP`** -> Save rules.
+6. Click **Connect -> SSH client** on the EC2 instance page and copy the SSH command.
+7. Open Terminal (macOS/Linux) or CMD/PowerShell (Windows) and run:
+   ```bash
+   cd Downloads
+   chmod 400 pathnext.pem          # macOS/Linux only
+   ssh -i "pathnext.pem" ec2-user@<EC2-PUBLIC-IP>
+   ```
+8. Type `yes` when prompted to confirm the host fingerprint. Verify the prompt shows `ec2-user`.
+
+### Workflow 2: Stopping and Starting Your EC2 Jump Server Safely
+1. When finished practicing, type `exit` in the terminal to leave the server.
+2. In the AWS EC2 console, select your instance -> **Instance State -> Stop instance**.
+3. When you need the server again, select the instance -> **Instance State -> Start instance**.
+4. Wait for the instance state to show **Running**, copy the **new Public IP address**, and connect with `ssh -i`.
+
+### Workflow 3: Verifying UI and CLI Paths Match (Avoiding "Missing Folder" Errors)
+1. Check your current path in CLI:
+   - Linux/macOS: `pwd`
+   - Windows CMD: `cd`
+2. Create a folder:
+   ```bash
+   mkdir DevOps
+   ```
+3. List directory contents in CLI (`ls -l` on Linux/macOS or `dir` on Windows CMD).
+4. Open the **exact same path** shown in Step 1 inside File Explorer / Finder and confirm the `DevOps` folder appears in both places.
+
+### Workflow 4: Navigating Folders with Spaces vs. Nested Directories
+1. Move to your target parent directory (`cd Downloads`).
+2. To enter a **single folder containing spaces**, escape every space with `\ `:
+   ```bash
+   cd offer\ screenshot\ 2026
+   ```
+3. To step back one or two levels:
+   ```bash
+   cd ..
+   cd ../..
+   ```
+4. To create and enter **nested directories** without spaces:
+   ```bash
+   mkdir offer
+   cd offer
+   mkdir screen
+   cd screen
+   pwd
+   ```
+
+---
+
+## Quick Revision Section
+
+### Important Commands & Purposes
+- `chmod 400 <key.pem>` – Restricts private key file to owner read-only (required for SSH on Linux/macOS).
+- `ssh -i "<key.pem>" ec2-user@<ip>` – Connects to an Amazon Linux EC2 instance via SSH.
+- `exit` – Disconnects from the remote server / closes current shell.
+- `ping google.com` – Checks internet/server connectivity and response latency in milliseconds.
+- `pwd` (Linux) / `cd` or `echo %cd%` (Windows CMD) – Prints the current working directory path.
+- `ls` / `ls -l` / `ls -la` (Linux) / `dir` (Windows CMD) – Lists files and directories.
+- `mkdir <name>` – Creates a new directory.
+- `cd <dir>` / `cd` / `cd ..` / `cd ../..` – Changes directory, returns to home, or moves up parent directories.
+- `ls | grep <word>` – Filters `ls` output to show matching entries (preview).
+
+### Important Technical Concepts
+- **Key Pair Reusability:** Create one `.pem` key pair, save it safely, and reuse it across multiple EC2 Linux instances.
+- **Dynamic Public IP:** Stopping and starting an EC2 instance changes its Public IP address every time.
+- **OS & Kernel:** The Kernel sits inside the OS and translates UI/CLI instructions into binary (`0` and `1`) for the hardware.
+- **UI vs. CLI:** Both exist in Windows, Linux, and macOS; a black screen is a CLI, not automatically Linux.
+
+### Key Differences to Remember
+- **Forward slash (`/`)** = nested directory ("inside").
+- **Backslash + space (`\ `)** = escaped space inside a single name ("to be continued").
+- **Unescaped space** = separates multiple command arguments (`Too many arguments` error in `cd`).
+- **Windows CMD vs. Linux:** `dir` vs `ls`, `cd` vs `pwd`.
+
+### Interview & Practical Points
+- **Q: Why do DevOps engineers prefer CLI over UI on servers?**
+  - CLI is faster, scriptable, ideal for bulk operations (e.g., creating 100 directories at once), lightweight, and standard across ~90% of servers which run Linux.
+- **Q: Why does `ssh -i key.pem ...` fail right after launching an EC2 instance?**
+  - Two common causes: (1) the EC2 Security Group inbound rules do not allow your IP (`My IP`), or (2) the `.pem` key file permissions are too open (`chmod 400` not applied).
+- **Q: What happens to an EC2 instance's Public IP when you Stop and Start it?**
+  - AWS releases the temporary Public IP on Stop and assigns a **new Public IP** on Start (unless an Elastic IP is attached).
+- **Q: Why does `cd offer screenshot 2026` give `Too many arguments`?**
+  - Spaces separate arguments in Linux CLI; you must escape spaces (`cd offer\ screenshot\ 2026`), wrap the path in quotes (`cd "offer screenshot 2026"`), or avoid spaces in names altogether.
+
+---
+
+## Day 02 Learning Outcome
+
+On Day 02, I learned how to launch an Amazon Linux `t3.micro` EC2 jump server, create and reuse a `.pem` key pair, update Security Group inbound rules to `My IP`, set `chmod 400` permissions, connect via `ssh -i` (without PuTTY), and manage EC2 stop/start cycles with changing Public IPs. I also understood how the OS and Kernel translate UI and CLI commands into binary (`0` and `1`), debunked the "black screen = Linux" myth across Windows/Linux/macOS, compared Windows CMD and Linux directory commands (`pwd`/`cd`, `ls`/`dir`, `mkdir`, `ping`), and learned how Linux interprets `/` (nested directories), spaces (arguments), and `\ ` (escaping spaces in folder names).

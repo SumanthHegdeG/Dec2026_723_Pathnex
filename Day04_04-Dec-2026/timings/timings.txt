@@ -1,0 +1,37 @@
+# Day 04
+**Date:** 04Dec2026
+
+
+---
+
+## Revision Activities
+
+**Note:** Actual revision timings were not provided for this session. The schedule below is a **Suggested Revision Schedule (Not Actual)**. Replace with your actual start/end times and recalculate the total once completed.
+
+### Suggested Revision Schedule (Not Actual)
+- **Block 1 (25 mins – Suggested):** Launch an Amazon Linux EC2 instance, connect with `ssh -i`, and test Security Group inbound rules (`My IP` vs. temporary open rule) to observe `Operation timed out` vs. `Permission denied`.
+- **Block 2 (30 mins – Suggested):** Practise `sudo useradd`, `sudo passwd`, `id`, and granting sudo access via `sudo usermod -aG wheel` (verify logout/login refresh and `sudo -i` vs. `su`).
+- **Block 3 (30 mins – Suggested):** Edit `/etc/ssh/sshd_config` using `vi` (`/` search), enable `PasswordAuthentication`, run `sudo sshd -t`, check `systemctl status sshd` before and after `restart`, test password SSH login, and run `who`.
+- **Block 4 (20 mins – Suggested):** Revise RFC 1918 Private IP ranges (Class A, B, C), compare `ip a` vs. `curl -4 ifconfig.me` / `curl checkip.amazonaws.com`, and review interview Q&A (`sshd_config`, `wheel` vs. `sudo`, `PasswordAuthentication` vs. SSH key auth).
+
+Revised previous day's Concepts
+---
+
+## Total Revision Time
+- **Actual Completed Revision Time:** Not provided yet *(update after completing your session)*
+Suggested Total Revision Duration:** arround 6 hours 
+
+---
+
+## Key Learning Outcomes
+- Launching Amazon Linux EC2 instances, connecting via `.pem` key, and diagnosing Security Group timeouts vs. authentication denials.
+- Managing Linux users, passwords, and `sudo` privileges (`wheel` group on Amazon Linux vs. `sudo` group on Ubuntu).
+- Safely modifying `/etc/ssh/sshd_config` using the `status -> edit -> sshd -t -> restart -> status` workflow.
+- Monitoring live sessions with `who` and clearly separating Private IPs, Public IPv4/IPv6 addresses, and MAC addresses.
+
+---
+
+## Tomorrow's Revision Tasks
+1. Practise setting up **SSH Key-Based (Public Key) passwordless authentication** (`ssh-keygen` and `~/.ssh/authorized_keys`) for a newly created Linux user, then revert `PasswordAuthentication` back to `no` for security.
+2. Re-verify the three RFC 1918 Private IP ranges from memory and practice checking IPv4 vs. IPv6 via CLI.
+3. Confirm your practice EC2 Security Group is locked down to `My IP` and stop unused instances after practice.
