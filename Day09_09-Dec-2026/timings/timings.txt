@@ -1,0 +1,37 @@
+# Day 09 – Revision Timings
+**Date:** 09 December 2026
+
+
+---
+
+## Revision Activities
+
+**Note:** Actual revision timings were not provided for Day 09. The schedule below is a **Suggested Revision Schedule (Not Actual)** based on the Day 09 AWS Session 3 topics. Replace these entries with your actual timings once completed.
+
+### Suggested Revision Schedule (Not Actual)
+- **Session 1 (25 mins – Suggested):** Review AWS Auto Scaling Groups (Minimum, Desired, Maximum, multi-AZ scaling) and Elastic Load Balancer concepts (Round Robin vs. Route 53 routing policies), and explore the Auto Scaling Groups section under EC2 in the AWS Console.
+- **Session 2 (30 mins – Suggested):** Practise AWS Lambda hands-on: create a function from scratch, update the code, deploy, run a Test Event, inspect timeout/memory settings (3s default, 900s max, 10 GB max), review trigger/destination use cases, and delete the test function.
+- **Session 3 (35 mins – Suggested):** Revise the AWS Security Services comparison table: AWS Shield (Standard vs. Advanced, DDoS), AWS WAF (SQLi vs. XSS, IP/Geo/Rate rules, Global CloudFront vs. Regional), Amazon GuardDuty (alert-only threat detection), Amazon Inspector (CVE vs. CVSS & enterprise patching workflow), and AWS KMS (encryption keys).
+- **Session 4 (15 mins – Suggested):** Practice answering the Day 09 interview questions aloud in English (Lambda 15-min limit, SQLi vs. XSS, Shield vs. WAF vs. GuardDuty vs. Inspector).
+
+Revisited Previous day's Topics for 5 hours 
+---
+
+## Total Revision Time
+- **Actual Completed Revision Time:** Not provided yet *(update after completing your session)*
+- **Suggested Total Revision Duration:**arround 6 hour 45 minutes
+
+---
+
+## Key Learning Outcomes
+- Understanding AWS Auto Scaling (Min/Desired/Max, scale-out/scale-in, cost protection) and Load Balancing (Round Robin).
+- Building and testing a serverless AWS Lambda function and memorizing its core execution, timeout, memory, cold-start, and statelessness limits.
+- Differentiating AWS security services clearly: Shield (DDoS), WAF (SQLi/XSS/Geo/Rate rules), GuardDuty (threat detection), Inspector (CVE/CVSS vulnerability scanning), and KMS (encryption keys).
+- Explaining SQL Injection vs. Cross-Site Scripting (XSS) and the real-world CVE patching workflow confidently for interviews.
+
+---
+
+## Tomorrow's Revision Tasks
+1. Practice explaining **SQL Injection vs. XSS** and **Shield vs. WAF vs. GuardDuty vs. Inspector** out loud in 60 seconds each for interview readiness.
+2. Complete AWS **KMS** notes once the instructor finishes KMS in the next AWS session (including Customer Managed Keys vs. AWS Managed Keys).
+3. Review all AWS services covered across Sessions 1–3 (EC2, IAM, VPC, S3, Auto Scaling, ELB, Lambda, Security Suite) to see how they connect in a production architecture.
