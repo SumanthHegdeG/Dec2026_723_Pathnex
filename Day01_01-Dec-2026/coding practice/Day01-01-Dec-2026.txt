@@ -1,0 +1,23 @@
+
+### Important Commands
+```bash
+git status
+git add .
+git commit -m "Initial commit"
+git branch
+git switch -c feature/my-task
+git push -u origin feature/my-task
+git pull origin main
+git clone REPOSITORY_URL
+```
+
+### Practice Tasks
+- Connect to an EC2 instance using SSH.
+- Install and configure Git.
+- Generate an SSH key and connect to GitHub.
+- Clone a repository.
+- Create a branch, commit changes, and push.
+- Create a pull request and understand the review and merge process.
+
+### Key Takeaway
+Understood the basics of Git, GitHub, SSH connectivity, AWS EC2, and collaborative development workflow.
