@@ -1,0 +1,355 @@
+# Day 09 – AWS Auto Scaling, Load Balancing, Lambda, Shield, WAF, GuardDuty, Inspector & KMS
+**Date:** 09 December 2026
+
+
+---
+
+## Detailed Technical Notes
+
+### 1. Recap: CloudTrail & CloudWatch (Brief Mention)
+1. **Definition:**
+   - **AWS CloudTrail:** Audited previously for tracking AWS API/user activity.
+   - **Amazon CloudWatch:** AWS monitoring service used for metrics visualization, logs, and alerting.
+2. **Explanation:** The instructor confirmed CloudTrail and introductory CloudWatch were covered previously and noted that CloudWatch visualization and alerting will be studied in depth later during the dedicated Monitoring module.
+
+---
+
+### 2. AWS Auto Scaling & Auto Scaling Groups (ASG)
+1. **Definition:** **AWS Auto Scaling** automatically adjusts the number of compute resources (such as EC2 instances) up or down in real time based on application traffic and demand. An **Auto Scaling Group (ASG)** is a managed collection of EC2 instances treated as a logical group for automatic scaling and fleet health management.
+2. **Explanation:**
+   - Traffic on real applications (such as e-commerce/shopping websites) fluctuates throughout the day—low late at night (after 12 AM), peaking during daytime/evening hours (e.g., 5 PM–8 PM) and festival/holiday sales.
+   - **Shopping Mall Security Guard Analogy from Class:**
+     - **Minimum Size:** Even when a mall is empty during quiet hours, 2–3 guards always remain on duty. Your ASG will never drop below this count.
+     - **Desired Capacity:** The normal starting/target number of servers you want running under regular load.
+     - **Scale Out:** Automatically launching additional servers as crowd/traffic increases.
+     - **Maximum Size:** The hard upper limit on servers. Without a maximum cap, fake/malicious traffic (e.g., a competitor flooding your site with non-buying visitors) could spin up unlimited servers and cause massive financial loss.
+3. **Why it is used:** Ensures **high availability**, maintains application health, handles unexpected traffic spikes automatically without manual counting, and achieves **cost efficiency** by removing idle instances when demand drops.
+4. **How it works:**
+   - Located inside the AWS Console under **EC2 -> Auto Scaling -> Auto Scaling Groups** (not Scaling Plans or Cluster Autoscaler).
+   - Works together with **Elastic Load Balancer (ELB)** to distribute traffic across newly launched instances.
+   - Supports scaling across **multiple Availability Zones (AZs)** for fault tolerance.
+   - Automatic scaling concepts also apply to **Amazon ECS** and **AWS Lambda** *(Additional Clarification: EC2 uses EC2 Auto Scaling Groups, ECS uses Application Auto Scaling, and Lambda scales concurrency automatically per incoming event)*.
+5. **Real-world DevOps applications:** Running production web/API tiers during flash sales (e.g., Diwali/Black Friday traffic), automatically replacing unhealthy EC2 instances, and cutting overnight cloud bills.
+6. **Common mistakes:**
+   - Setting **Maximum Size** too high (or neglecting billing alarms), risking runaway cloud costs during bot or DDoS floods.
+   - Setting **Minimum Size** to `0` on a production web tier, leaving no live server to handle incoming requests.
+7. **Important points to remember:**
+   - **Scale Out** = adding more servers; **Scale In** = removing excess servers.
+   - Three core ASG numbers: **Minimum**, **Desired**, and **Maximum**.
+
+---
+
+### 3. Elastic Load Balancer (ELB) & Traffic Distribution
+1. **Definition:** A **Load Balancer** is a networking component that receives incoming client traffic and distributes it evenly across multiple backend servers (targets) based on configured rules and health checks.
+2. **Explanation:**
+   - When Auto Scaling runs multiple servers (e.g., 4 or 6 EC2 instances), users do not hit individual server IPs directly—they hit the Load Balancer, which routes requests across the fleet.
+   - **Round Robin Algorithm:** Sends incoming requests sequentially across servers in a repeating cycle (Request 1 -> Server 1, Request 2 -> Server 2, Request 3 -> Server 3, Request 4 -> Server 4, Request 5 -> Server 1, etc.).
+   - **Routing Policies Mentioned in Class:** Geolocation, Latency-based, and Failover routing were also discussed alongside Load Balancing.
+   - **[Technical Clarification]:** In AWS, **Round Robin** (and Least Outstanding Requests) are target distribution algorithms used by **Elastic Load Balancers (ALB/NLB)** within a region, whereas **Geolocation**, **Latency-based**, and **Failover** are DNS routing policies configured in **Amazon Route 53** (often placed in front of ELBs).
+3. **Why it is used:** Prevents any single server from becoming overloaded, improves fault tolerance (routing away from unhealthy servers), and provides a single stable endpoint for Auto Scaling Groups.
+4. **Real-world DevOps applications:** Distributing web/API traffic across multi-AZ EC2 Auto Scaling Groups, terminating HTTPS/SSL certificates, and integrating with AWS WAF and Shield.
+5. **Important points to remember:**
+   - In large enterprises, core load balancer configurations may be owned by the networking team, but DevOps engineers must know how ELB works with Auto Scaling and practice configuring it hands-on.
+
+---
+
+### 4. AWS Lambda (Serverless Compute Service)
+1. **Definition:** **AWS Lambda** is an **event-driven, serverless compute service** that runs your code automatically in response to triggers/events without provisioning or managing underlying servers.
+2. **Explanation:**
+   - **"Serverless" Meaning:** You do not see, patch, or manage any EC2 servers (just like using Gmail—servers exist behind the scenes at AWS, but you only write and deploy your code).
+   - **EC2 vs. Lambda Cost Analogy from Class:**
+     - **EC2 (24/7 Server):** You pay for all 24 hours even if only 15–20 requests or occasional alerts occur.
+     - **Lambda (On-Demand Worker):** Like hiring a daily/hourly helper vs. a permanent monthly worker (₹3,000/month ≈ ₹4/hour vs. ₹10/hour on-demand). On-demand is much cheaper for short, occasional tasks, but becomes **more expensive** (and hits limits) for continuous long-running work.
+3. **Why it is used:** Eliminates server administration and cuts costs dramatically for intermittent, event-driven tasks (alerts, file processing, security automation).
+4. **How it works (Event-Driven Architecture):**
+   ```text
+   [ Event Source / Trigger ]  --->  [ AWS Lambda Function Code ]  --->  [ Destination / Action ]
+   ```
+   - **Supported Languages:** Multiple runtimes including **Node.js**, **Python**, **Java**, and **Go**.
+   - **Console Demo Flow Shown in Class:**
+     1. Create function -> Author from scratch -> Choose name & AWS managed runtime.
+     2. Edit `index` code (e.g., returning `"Hello from PathNex"` instead of `"Hello from Lambda"`).
+     3. Click **Deploy** to save changes.
+     4. Create a **Test Event** (e.g., `Hello World` JSON payload) and run **Test** to verify output.
+     5. Configure **Add trigger** (Source) and **Add destination**.
+     6. **Delete** the practice function after testing to keep the AWS account clean.
+5. **Key AWS Lambda Limits & Characteristics (High-Priority Interview Topic):**
+   - **Maximum Execution Time:** **15 minutes (900 seconds)** *per execution* (not per day). If a function runs 16 minutes, AWS forcibly terminates it at 15 minutes.
+   - **Default Timeout:** **3 seconds** (if you do not modify timeout settings).
+   - **Minimum Timeout / Billing (Instructor Explanation + Clarification):**
+     - In class, the instructor emphasized **1 second** as the minimum execution time (e.g., a 0.01s run or 10 min + few ms run counting at 1-second increments).
+     - **[Technical Clarification]:** In AWS Lambda, the **minimum configurable timeout** is **1 second** (range: 1s to 900s, default 3s), while AWS's actual **billing duration granularity** is measured down to **1 millisecond (1 ms)** (updated by AWS from 100 ms in Dec 2020). Also, regarding a student's question about "30/90 minutes": standard AWS Lambda strictly caps execution at **15 minutes (900 seconds)**; longer jobs must use AWS Step Functions, ECS/Fargate, AWS Batch, or EC2.
+   - **Memory Limit:** **128 MB to 10 GB**.
+   - **Temporary Storage (`/tmp`):** **512 MB to 10 GB**.
+   - **Cold Start:** Initial execution of an idle function may experience extra startup latency.
+   - **Stateless:** Does not retain data in memory between executions by default.
+   - **Concurrency Limit:** Maximum simultaneous executions are subject to AWS account quotas.
+   - **Package Size Limit:** Deployment packages have strict size restrictions.
+6. **Practical Examples & Real-World Triggers Discussed in Class:**
+   - **Alexa Integration:** Voice command ("Turn on the geyser") triggers Lambda to switch on a connected device.
+   - **YouTube / S3 Video Transcoding:** Uploading a video to S3 triggers Lambda to split/compress it into multiple quality versions and store them in a destination.
+   - **Cab SOS Emergency Workflow:** Pressing an SOS button triggers Lambda to call family/police, transmit GPS location, unlock car doors, trigger an alarm, and stop the vehicle.
+   - **Security & Alerting Automation:** **CloudWatch** alarm (e.g., EC2 hitting 80% CPU—note: EC2 does not trigger Lambda directly; CloudWatch monitors and triggers it) or **AWS WAF** detecting suspicious deletion/attack triggers Lambda to block or disable the offending account.
+   - **Banking Fraud IVR Call:** Suspicious online money transfer triggers an automated bank IVR verification call (unlike routine biometric app login, which is standard authentication rather than an event-driven automation workflow).
+   - **Water Tank Automation:** Sensor threshold triggers power cut-off when full and starts motor at 1/4 level.
+7. **Common mistakes:**
+   - Using Lambda for long-running tasks exceeding 15 minutes or workloads requiring persistent server control.
+   - Assuming EC2 CPU utilization triggers Lambda directly without an intermediary alerting/event service like **Amazon CloudWatch**.
+   - Forgetting to delete practice Lambda functions after testing.
+8. **Important points to remember:**
+   - **Default timeout = 3 seconds | Max execution = 15 minutes (900 seconds) per execution.**
+   - Lambda is **event-driven, stateless, and serverless**—pay only for compute time consumed.
+
+---
+
+### 5. AWS Shield (DDoS Protection)
+1. **Definition:** **AWS Shield** is a managed **DDoS (Distributed Denial of Service)** protection service that safeguards applications running on AWS.
+   - **DDoS Attack:** A cyberattack in which an attacker uses many compromised devices/systems to flood a target server or website with massive traffic, making it slow or completely unavailable to legitimate users.
+2. **Explanation:**
+   - **Riot Shield / *300* Movie Analogy from Class:** A single stick or cricket bat cannot stop hundreds of stones or spears flying simultaneously from every direction—you need a shield to absorb a flood of attacks.
+   - AWS Shield mitigates large-scale network/transport floods (such as **SYN Floods** running at hundreds of Gbps / Mbps) before they overwhelm your servers.
+3. **Two Service Tiers:**
+   - **AWS Shield Standard:** **Free** and automatically enabled for all AWS customers; provides basic baseline DDoS protection.
+   - **AWS Shield Advanced:** Paid tier (**$3,000/month** subscription shown in console); provides enhanced protection, **real-time attack visibility & global graphs** (attack vectors like SYN flood, bit rate in Gbps, packet rate, geographic source breakdown), dedicated protection for **CloudFront, Route 53, and ELB**, and **24/7 access to the AWS DDoS Response Team** to mitigate massive attacks without degrading performance.
+4. **Real-world DevOps applications:** Protecting public-facing websites, APIs, DNS (Route 53), CloudFront distributions, and Load Balancers against volumetric and protocol DDoS outages.
+5. **Important points to remember:**
+   - Interview question: *"Which AWS service protects against DDoS attacks?"* -> **AWS Shield** (Standard = free; Advanced = $3,000/month + 24/7 response team + real-time attack visibility).
+
+---
+
+### 6. AWS WAF (Web Application Firewall)
+1. **Definition:** **AWS WAF (Web Application Firewall)** is a security service that filters and monitors HTTP/HTTPS web traffic to protect web applications from common web exploits, bots, and unwanted traffic patterns.
+2. **Explanation:**
+   - While **AWS Shield** stops volumetric **DDoS** floods, **AWS WAF** inspects web requests against custom or managed **rules** to block application-layer attacks such as **SQL Injection (SQLi)**, **Cross-Site Scripting (XSS)**, and malicious bots.
+   - **Integrations:** Attaches to **Amazon CloudFront** (Global), **Application Load Balancer (ALB)** (Regional), and **Amazon API Gateway** (Regional).
+   - **Global vs. Regional Scope:** CloudFront is a **Global** service (rules apply across all regions worldwide), whereas Regional WAF rules apply only to resources inside a chosen AWS region.
+   - **Automation & Logging:** Provides real-time web traffic logging and can trigger **AWS Lambda** for automated security responses.
+3. **Core Web Attacks Protected by WAF (Critical Interview Topic):**
+   - **SQL Injection (SQLi):**
+     - **What it is:** Injecting malicious SQL queries into an application's input fields.
+     - **Target:** **Backend Database** (stored in a private subnet).
+     - **Goal/Impact:** Unauthorized data access/theft, data modification or deletion, database damage, or bypassing login authentication.
+     - **Cause & Mitigation:** Caused by improper handling of database queries; prevented via **parameterized queries** (and filtered at the edge by WAF).
+     - **Types:** **In-band**, **Blind**, and **Out-of-band** SQL Injection.
+     - **[Technical Correction]:** In class, SQL was briefly guessed as "Search Query Language." The exact full form of SQL is **Structured Query Language**.
+   - **Cross-Site Scripting (XSS):**
+     - **What it is:** Injecting malicious scripts (e.g., JavaScript inside comments or inputs) into a vulnerable website.
+     - **Target:** **Frontend website users** via their **web browsers**.
+     - **Goal/Impact:** Stealing user data, **cookie theft**, **session hijacking**, and website manipulation.
+     - **Cause:** Improper handling/sanitization of user input.
+     - **Types:** **Stored**, **Reflected**, and **DOM-based** XSS.
+4. **WAF Rule Types Demonstrated in Console:**
+   - **IP-Based Rules:** Allow or block specific IP addresses or IP CIDR ranges.
+   - **Geo-Based (Geographic) Rules:** Allow or block traffic originating from specific countries (e.g., blocking a specific country's traffic via a Rule Group).
+   - **Rate-Based Rules:** Automatically block IP addresses exceeding a defined request threshold (prevents brute-force attempts—e.g., "Not allowed, try after 15 minutes").
+   - **Custom Rules:** Advanced multi-condition rules tailored to specific application security needs.
+5. **VPN & Proxy Limitation (Student Q&A):**
+   - If a user connects through a **VPN** (encrypted tunnel) or **Proxy**, AWS WAF only sees the **final exit IP address**, not the user's true hidden origin IP behind the VPN/proxy.
+6. **Common mistakes:**
+   - Confusing **AWS WAF** with **AWS Shield** (they appear together in the console, but **WAF** handles rule-based web exploits like SQLi/XSS/bots/Geo/Rate limits, while **Shield** handles DDoS attacks).
+   - Mixing up SQLi and XSS targets in interviews (remember: **SQLi -> Database**, **XSS -> Users' Web Browsers**).
+
+---
+
+### 7. Amazon GuardDuty (Intelligent Threat Detection)
+1. **Definition:** **Amazon GuardDuty** is an intelligent **threat detection** service that continuously monitors AWS accounts and workloads for malicious or suspicious activity.
+2. **Explanation:**
+   - **Security Guard (*Chowkidar*) Analogy from Class:** A security guard does not arrest or punish intruders—the guard stays alert, detects suspicious activity, blows the whistle, and calls the owner or police.
+   - Similarly, **GuardDuty detects and alerts—it does NOT block traffic directly by itself**.
+3. **How it works:**
+   - Uses **Machine Learning (ML)** and **Threat Intelligence** to spot anomalies across AWS credentials, compute workloads, and **Malware Protection for S3**.
+   - Detects unauthorized access, reconnaissance, and data exfiltration.
+   - Generates **actionable security findings** and integrates with **Amazon CloudWatch / EventBridge** to trigger automated responses (such as Lambda).
+   - Offers a **30-day free trial** when enabled in the AWS Console.
+4. **Related AWS Security Services Mentioned in Console:**
+   - **AWS Security Hub**, **Amazon Detective**, **Amazon Macie**, and **Amazon Inspector**.
+5. **Important points to remember:**
+   - **GuardDuty = Continuous Threat Detection & Alerting** (monitor + notify, not direct blocking).
+
+---
+
+### 8. Amazon Inspector (Automated Vulnerability Management) & CVE/CVSS
+1. **Definition:** **Amazon Inspector** is an automated **vulnerability management** service that continuously scans AWS workloads—**EC2 instances, container images, and Lambda functions**—for known software vulnerabilities and unintended network exposure (such as open ports).
+2. **Explanation:**
+   - **Inspector Analogy from Class:** Unlike a watchman (GuardDuty) who watches from outside, an Inspector conducts inspections inside your systems to check for hidden violations (vulnerable software versions, exposed ports) and generates detailed reports with **severity ratings** and **remediation guidance**.
+   - **[Technical Clarification]:** While the instructor contrasted GuardDuty vs. Inspector using "guard vs. inspector who gives punishment," in AWS specifically, **Amazon Inspector** does **not** automatically punish or patch servers on its own—it continuously scans, identifies vulnerabilities/exposures, assigns severity scores, provides remediation guidance, and sends automated alerts via **Amazon EventBridge** and **CloudWatch** so DevOps/SRE teams can patch affected workloads.
+3. **CVE vs. CVSS (High-Priority Interview Topic):**
+   - **CVE (Common Vulnerabilities and Exposures):** A standardized unique ID assigned to a publicly disclosed security vulnerability.
+     - **Format:** `CVE-<YEAR>-<UNIQUE-NUMBER>` (similar to **COVID-19**, where `19` indicates the discovery year 2019).
+     - **Famous Examples Covered in Class:**
+       - `CVE-2021-44228` – **Log4Shell (Log4j)** Remote Code Execution (instructor shared working a full SRE weekend triggering CI/CD pipelines to patch this).
+       - `CVE-2014-0160` – **Heartbleed**.
+       - 2024 vulnerabilities mentioned: **XZ Utils Backdoor**, **Dirty Pipe**.
+   - **CVSS (Common Vulnerability Scoring System):** The numerical severity rating system used alongside CVEs to prioritize how urgently a vulnerability must be fixed.
+4. **Real-World DevOps Patching Workflow & Enterprise Tool Comparison:**
+   - Instructor highlighted **Rapid7** as a widely used third-party vulnerability management tool similar to AWS Inspector (displays risk scores, affected assets, and CVE lists).
+   - When Inspector/Rapid7 reports that a specific CVE affects 10–20 servers:
+     1. Inspect the CVE details to identify the vulnerable application/package version and the fixed/patched version.
+     2. Test the updated version in a non-production/lower environment.
+     3. Schedule a maintenance/patching window if downtime is required.
+     4. Upgrade/patch the affected servers to the latest stable non-vulnerable version.
+     5. Re-scan to confirm the servers are no longer listed under that CVE.
+5. **Important points to remember:**
+   - Inspector scans **EC2 instances, container images (ECR), and Lambda functions** for **CVEs** and **unintended network exposure**.
+   - Know the full form of **CVE (Common Vulnerabilities and Exposures)** and the `CVE-YYYY-NNNNN` naming format.
+
+---
+
+### 9. AWS KMS (Key Management Service) & Session Manager (Brief Intro)
+1. **Definition:** **AWS KMS (Key Management Service)** is a managed security service used to securely **create, store, and control cryptographic encryption keys** across AWS services.
+2. **Explanation:**
+   - **House Key Holder Analogy from Class:** Instead of scattering keys across the bed, kitchen, and bathroom, you keep all keys in one secure, dedicated place. In AWS, that dedicated place for **encryption keys** is **KMS**.
+   - **Clarification on `.pem` Key Pairs:** A student asked if EC2 `.pem` SSH keys are managed by KMS. The instructor clarified that `.pem` files are separate (managed via EC2 Key Pairs), whereas **KMS** specifically generates and manages **AWS encryption keys**.
+   - **Brief Mention of Session Manager:** A student also briefly noted that when SSH (Linux) or RDP (Windows) keys are not used, **AWS Systems Manager Session Manager** provides agent-based browser/CLI access to instances without opening SSH/RDP ports.
+3. **Real-world DevOps applications:** Encrypting S3 buckets, EBS volumes, RDS databases, and secrets at rest using centrally managed and auditable KMS keys.
+
+---
+
+## Practical Code, Console Operations & Optional CLI Reference
+
+### 1. AWS Lambda Function Code (Demonstrated in AWS Console)
+```javascript
+// Basic Node.js Lambda handler edited in the AWS Console during Day 09
+export const handler = async (event) => {
+  const response = {
+    statusCode: 200,
+    body: JSON.stringify("Hello from PathNex"),
+  };
+  return response;
+};
+```
+- **What it does:** Executes on trigger/test invocation and returns HTTP status `200` with `"Hello from PathNex"`.
+- **Console Steps:** Create function (Author from scratch) -> Edit `index.mjs` -> **Deploy** -> Create Test Event (`Hello World`) -> **Test** -> **Delete** function after practice.
+
+### 2. Optional AWS CLI Inspection Commands `[Additional Practical Reference — Not Run in Class]`
+```bash
+# List Auto Scaling Groups in your configured region
+aws autoscaling describe-auto-scaling-groups
+
+# List Lambda functions in your configured region
+aws lambda list-functions
+
+# List GuardDuty detectors
+aws guardduty list-detectors
+
+# List KMS encryption keys
+aws kms list-keys
+```
+- **Precautions:** Requires valid AWS CLI credentials (`aws configure`) and IAM permissions for each respective service.
+
+---
+
+## Comparisons
+
+### 1. Amazon EC2 vs. AWS Lambda
+| Feature | Amazon EC2 | AWS Lambda |
+| :--- | :--- | :--- |
+| **Compute Model** | Virtual Server (IaaS) — you manage OS/patching | **Serverless** (FaaS) — AWS manages servers |
+| **Billing Model** | Billed continuously while running (24/7) | **Pay only for compute time used** per trigger |
+| **Best Use Case** | Long-running apps, continuous server control | Short, intermittent, **event-driven** tasks |
+| **Execution Time Limit** | No hard timeout (runs indefinitely) | **Max 15 minutes (900 seconds)** per execution |
+| **State** | Stateful (persistent local/EBS storage) | **Stateless** by default (`/tmp` up to 10 GB) |
+
+### 2. Auto Scaling Group Capacity Parameters
+| Parameter | Meaning | Mall Guard Analogy |
+| :--- | :--- | :--- |
+| **Minimum Size** | Lowest number of instances allowed | 2–3 guards always present even when mall is empty |
+| **Desired Capacity** | Normal target number of instances at startup | Regular daily guard count |
+| **Maximum Size** | Hard upper cap on instances during scale-out | Upper limit to prevent massive cost during fake floods |
+
+### 3. AWS Shield Standard vs. AWS Shield Advanced
+| Feature | AWS Shield Standard | AWS Shield Advanced |
+| :--- | :--- | :--- |
+| **Cost** | **Free** (enabled automatically for all accounts) | **$3,000 / month** subscription |
+| **Protection Level** | Basic baseline DDoS protection | Enhanced protection for large-scale DDoS attacks |
+| **Visibility & Analytics** | Basic | Real-time attack graphs (SYN flood, Gbps, geo map) |
+| **Response Support** | Standard | **24/7 DDoS Response Team** |
+| **Key Protected Services** | AWS edge/network baseline | CloudFront, Route 53, ELB |
+
+### 4. SQL Injection (SQLi) vs. Cross-Site Scripting (XSS)
+| Feature | SQL Injection (SQLi) | Cross-Site Scripting (XSS) |
+| :--- | :--- | :--- |
+| **What Is Injected** | Malicious **SQL queries** | Malicious **client-side scripts** (e.g., JavaScript) |
+| **Primary Target** | **Backend Database** (private subnet) | **Frontend Website Users** via their **Web Browsers** |
+| **Purpose / Impact** | Data theft, data modification/deletion, login bypass | Cookie theft, session hijacking, user data theft |
+| **Root Cause** | Improper handling of database queries | Improper sanitization of user input |
+| **Mitigation** | Parameterized queries + AWS WAF | Input sanitization/output encoding + AWS WAF |
+| **Types** | In-band, Blind, Out-of-band | Stored, Reflected, DOM-based |
+
+### 5. AWS Security Services Covered on Day 09
+| AWS Service | Primary Role | Real-World Analogy | Blocks Directly? |
+| :--- | :--- | :--- | :--- |
+| **AWS Shield** | Protects against **DDoS** traffic floods | Police riot shield / *300* Spartan shield | Yes (mitigates DDoS) |
+| **AWS WAF** | Filters web exploits (**SQLi, XSS, bots, IP/Geo/Rate**) | Custom gatekeeper checking rules | Yes (blocks/allows requests) |
+| **Amazon GuardDuty** | Continuous **threat detection** using ML & threat intel | Night watchman (*chowkidar*) blowing whistle | **No** (detects & alerts via CloudWatch) |
+| **Amazon Inspector** | Scans EC2, containers & Lambda for **CVEs** & open ports | Inspector checking premises & issuing violation report | **No** (scans, scores & alerts for patching) |
+| **AWS KMS** | Creates & manages **cryptographic encryption keys** | Central key holder / safe for keys | N/A (encryption key management) |
+
+---
+
+## Practical Workflows
+
+### Workflow 1: Building & Testing an Event-Driven AWS Lambda Function
+1. Open **AWS Console -> Lambda -> Create function**.
+2. Choose **Author from scratch**, enter a function name, and select a runtime (e.g., Node.js or Python).
+3. Modify the default handler code (`"Hello from PathNex"`) and click **Deploy**.
+4. Click **Test** -> **Create new event** (e.g., `Hello World`) -> run **Test** and inspect execution output.
+5. *(For real automation)* Click **Add trigger** (e.g., S3 upload, CloudWatch alarm, WAF, Alexa) and optionally **Add destination**.
+6. After finishing practice, select the function and **Delete** it.
+
+### Workflow 2: Blocking Unwanted Traffic with AWS WAF
+1. Open **AWS Console -> WAF & Shield -> Web ACLs / Rule groups**.
+2. Choose scope: **Global (CloudFront)** for worldwide protection or **Regional** (ALB / API Gateway) for a specific AWS region.
+3. Add rules based on security requirements:
+   - **IP-based rule** (block/allow specific IP addresses).
+   - **Geo-based rule** (block/allow specific countries).
+   - **Rate-based rule** (limit requests per IP to stop brute-force attacks).
+   - **Managed rules** (SQLi, XSS, bot protection).
+4. Attach the Web ACL to CloudFront, ALB, or API Gateway and monitor real-time logs.
+
+### Workflow 3: Enterprise CVE Vulnerability Patching (Amazon Inspector / Rapid7)
+1. Enable **Amazon Inspector** to continuously scan EC2 instances, container images, and Lambda functions.
+2. Review findings sorted by **CVSS severity rating** and **CVE ID** (e.g., `CVE-2021-44228`).
+3. Research the CVE advisory to identify the exact vulnerable version and the patched/fixed release.
+4. Test the software upgrade in a staging/lower environment.
+5. Schedule a maintenance window, patch all affected production servers/images, and verify the CVE clears on the next scan.
+
+---
+
+## Quick Revision Section
+
+### Important Services & Limits to Memorize
+- **Auto Scaling Group (ASG):** Minimum, Desired, Maximum capacity; integrates with ELB across multiple AZs.
+- **AWS Lambda Limits:** Default timeout **3s** | Max execution **15 min (900s) per execution** | Memory **128 MB–10 GB** | `/tmp` **512 MB–10 GB** | Stateless & subject to Cold Starts.
+- **AWS Shield:** DDoS protection — **Standard (Free)** vs. **Advanced ($3,000/month + 24/7 response team)**.
+- **AWS WAF:** Web Application Firewall — blocks **SQLi, XSS, bots**, plus **IP, Geo, Rate, and Custom rules**.
+- **Amazon GuardDuty:** ML-based **threat detection & alerting** (30-day free trial; alerts via CloudWatch; does not block directly).
+- **Amazon Inspector:** Automated **vulnerability scanning** (EC2, containers, Lambda) using **CVEs & CVSS** + open-port network exposure checks.
+- **AWS KMS:** Centralized **Key Management Service** for AWS encryption keys.
+
+### Key Differences to Remember
+- **SQLi vs. XSS:** **SQLi** attacks the **backend database**; **XSS** attacks **website users via their web browsers**.
+- **AWS Shield vs. AWS WAF:** **Shield** = DDoS floods; **WAF** = rule-based HTTP exploits (SQLi, XSS, bots, Geo/IP/Rate limits).
+- **GuardDuty vs. Inspector:** **GuardDuty** = monitors live suspicious activity/threats; **Inspector** = scans workloads for known software vulnerabilities (CVEs) and exposed ports.
+- **Global vs. Regional:** **CloudFront** is Global (all regions); ALB/API Gateway WAF rules are Regional.
+- **VPN/Proxy with WAF:** WAF only sees the **exit IP** of a VPN/proxy, not the hidden original IP.
+
+### Interview & Practical Points
+- **Q: What happens if an AWS Lambda function runs for 16 minutes?**
+  - It is automatically stopped/timed out at **15 minutes (900 seconds)**, which is Lambda's maximum execution time per invocation.
+- **Q: Which AWS security services have you worked on?**
+  - **AWS WAF, AWS Shield, Amazon GuardDuty, Amazon Inspector, and AWS KMS** (plus IAM & Security Groups).
+- **Q: Which service do you use for DDoS attacks vs. SQL Injection/XSS?**
+  - **AWS Shield** for DDoS attacks; **AWS WAF** for SQL Injection, Cross-Site Scripting (XSS), bots, and Geo/IP/Rate filtering.
+- **Q: What is the difference between SQL Injection and Cross-Site Scripting (XSS)?**
+  - SQLi injects malicious SQL queries targeting the backend database; XSS injects malicious scripts targeting website visitors through their web browsers (cookie theft/session hijacking).
+- **Q: Does Amazon GuardDuty block malicious traffic automatically?**
+  - No—GuardDuty detects threats and generates findings/alerts (integrating with CloudWatch/EventBridge for automated remediation).
+- **Q: What is a CVE?**
+  - **Common Vulnerabilities and Exposures** — a unique public ID (`CVE-YEAR-NUMBER`, e.g., `CVE-2021-44228` Log4Shell) identifying a known security vulnerability, paired with **CVSS** severity scoring.
+
+---
+
+## Day 09 Learning Outcome
+
+On Day 09, I learned how AWS achieves automatic elasticity and traffic distribution through **Auto Scaling Groups** (Minimum, Desired, Maximum, multi-AZ scale-out) and **Elastic Load Balancers** (Round Robin and routing concepts), and how **AWS Lambda** runs event-driven serverless code with key limits (3s default, 15-minute/900s max execution, 10 GB memory, statelessness, cold starts). I also learned the core AWS security suite and how each service differs in interviews and production: **AWS Shield** (DDoS), **AWS WAF** (SQLi vs. XSS, bots, IP/Geo/Rate rules), **Amazon GuardDuty** (ML threat detection & alerting), **Amazon Inspector** (CVE/CVSS vulnerability scanning & patching workflows), and **AWS KMS** (encryption key management).
