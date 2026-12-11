@@ -1,0 +1,380 @@
+# Day 10 – AWS Batch, Glue, EFS/EBS/S3, Elastic Beanstalk, CloudFront, Snow Family, AWS CI/CD Tools, X-Ray & Deployment Strategies
+**Date:** 10 December 2026
+**Course:** PathNex – DevOps Training
+
+---
+
+## Detailed Technical Notes
+
+### 1. AWS Batch (Fully Managed Batch Processing)
+1. **Definition:** **AWS Batch** is a fully managed batch processing service that automatically provisions compute resources, runs large-scale batch jobs, and shuts down resources once the jobs finish.
+2. **Explanation:** Unlike a simple Linux `crontab` (which only runs scripts on an already running machine), AWS Batch automatically spins up custom compute environments (EC2, Fargate, ECS, or EKS), executes heavy jobs according to your exact CPU/memory/GPU specs, and stops them when finished.
+3. **Why it is used:** Ideal for long-running, compute-intensive, or scheduled data processing workloads where AWS Lambda's 15-minute limit and limited resource control are not enough, and running 24/7 EC2 servers would waste money.
+4. **How it works (Core Workflow & Console Components):**
+   1. **Job Definition:** Blueprint specifying how a job runs—compute type (Fargate, EC2, ECS, EKS), container image (e.g., Amazon Linux), command to run, IAM role, CPU/memory/GPU requirements, volumes, timeout, retries, DNS/image pull secrets, and optional **Multi-Node Parallel** execution.
+   2. **Compute Environment:** The underlying infrastructure (EC2 On-Demand/Spot Instances, Fargate, ECS, or EKS) where jobs execute.
+   3. **Job Queue:** Holds submitted jobs (ordered by priority) until scheduled onto a Compute Environment.
+   4. **Job Submission & Lifecycle:** Jobs transition through states such as `Submitted -> Pending -> Running -> Succeeded/Failed`, then release compute resources automatically.
+5. **Real-world DevOps applications:** Large-scale overnight data processing, financial report generation, video rendering, ML batch training, and cost-optimized batch workloads using **EC2 Spot Instances** and **Amazon S3** for input/output storage.
+6. **Important differences:**
+   - **AWS Batch vs. Lambda:** Batch has **no 15-minute limit**, gives full freedom to choose compute/CPU/memory/GPU, uses Job Queues, and bills for underlying compute time. Lambda is capped at **15 minutes (900s)**, is fully serverless, triggers via events/APIs, and bills per invocation/duration.
+   - **AWS Batch vs. EKS vs. EC2:** EKS (managed Kubernetes container orchestration, scalable via Auto Scaling / Karpenter) and EC2 (IaaS VMs) typically run continuously (24/7) for always-on services, whereas Batch spins up resources on demand for batch jobs and shuts down after completion.
+7. **Important points to remember:**
+   - AWS Batch supports **EC2 Spot Instances** to dramatically reduce batch compute costs.
+   - Integrates seamlessly with **S3** for data storage and supports **EC2, Fargate, ECS, and EKS**.
+
+---
+
+### 2. AWS Glue (Serverless ETL Service)
+1. **Definition:** **AWS Glue** is a fully managed, **serverless ETL (Extract, Transform, Load)** and data integration service used to discover, clean, transform, and prepare raw data for analytics.
+2. **Explanation:**
+   - Primarily used by **Data Engineers**, though frequently asked in DevOps interviews.
+   - **Oil Refinery Analogy from Class:** Crude oil extracted from the sea/desert cannot be used directly—it must be **Extracted**, sent to a refinery to be **Transformed**, and **Loaded** as usable fuel.
+   - **Website Cookies & Ad Targeting Example from Class:** Raw user browsing/cookie data contains mixed noise (movies, window shopping, searches). ETL **Extracts** only needed fields (such as age and gender), **Transforms** them into actionable insights (e.g., target segment preferences), and **Loads** them for marketing/analytics systems.
+3. **Why it is used:** Eliminates server provisioning for data pipelines and automates schema discovery and data preparation across large datasets.
+4. **How it works (Console Features):**
+   - **AWS Glue Data Catalog:** Central metadata repository organizing data assets, business context, and glossaries in one searchable place.
+   - **Crawlers:** Automated scanners that crawl data stores (like S3) to automatically discover datasets and schemas.
+   - **Zero-ETL Integration:** Simplifies moving data between services with minimal manual pipeline code.
+   - **Supported Scripting Languages:** **Python** and **Scala**.
+   - **Integrations:** **Amazon S3**, **Amazon Redshift** (Data Warehouse), and external data sources.
+5. **Important points to remember:**
+   - **ETL = Extract, Transform, Load.**
+   - AWS Glue is **serverless**—no servers to buy or manage; configure crawlers/jobs and run.
+
+---
+
+### 3. Amazon EFS & AWS Storage Services (EBS vs. EFS vs. S3)
+1. **Definition:**
+   - **Amazon EFS (Elastic File System):** Scalable, managed **shared file storage** service that multiple EC2 instances (and on-premises servers) can mount and read/write simultaneously.
+   - **Amazon EBS (Elastic Block Store):** Dedicated **block storage** volume attached to an EC2 instance (like a computer's internal hard drive).
+   - **Amazon S3 (Simple Storage Service):** **Object storage** storing files/media/backups as objects inside buckets (like Google Drive for the cloud).
+   - **Amazon FSx (Brief Console Mention):** Additional managed file system option visible alongside EFS in the EC2 console.
+2. **Explanation & Analogies from Class:**
+   - **EBS** = Your laptop's internal hard disk (attached to **one** EC2 instance in a **single AZ**; supports Linux & Windows; you must specify size upfront).
+   - **EFS** = A shared network folder / multi-port external drive mounted by **multiple EC2 instances at the same time** across **multiple AZs (Regional)**; automatically grows and shrinks without pre-provisioning size; primarily for **Linux**.
+   - **S3** = Cloud object storage like Google Drive; **Global** namespace; accessed via API/IAM Role (not attached like an OS disk).
+   - **EC2 EBS Free Tier Limits Demonstrated in Console:**
+     - Minimum EBS root volume size for Amazon Linux: **8 GB** (selecting less shows `Must be at least 8`).
+     - AWS Free Tier allowance: **Up to 30 GB** of EBS General Purpose (SSD) or Magnetic storage.
+3. **Why each is used (Real-World Selection Rules):**
+   - **Use EBS for:** EC2 Operating System root disks and database storage.
+   - **Use EFS for:** Sharing files across multiple EC2 servers simultaneously (e.g., 5 servers reading/writing shared application uploads without copying files 5 times).
+   - **Use S3 for:** Images, videos, backups/archives, static websites, and data lakes.
+4. **Cost Hierarchy (Cheapest to Most Expensive):**
+   - **S3** = **Cheapest** (pay per GB stored + requests/transfer).
+   - **EBS** = **Medium** (pay for provisioned GB & volume type).
+   - **EFS** = **Most Expensive** (use only when true multi-server shared file access is required).
+5. **Important Clarifications:**
+   - **Connecting EC2 to S3:** You do not mount/attach S3 like an EBS drive—you attach an **IAM Role** with S3 access permissions to your EC2 instance so it can read/write objects from S3.
+   - **[Additional Clarification]:** While S3 bucket names and the S3 console view are **global**, the actual objects inside a bucket are stored physically within the **AWS Region** you choose when creating the bucket. Also, EBS does support a limited *Multi-Attach* feature only for specific Provisioned IOPS SSD (`io1`/`io2`) volumes within a single AZ, whereas EFS natively provides full shared POSIX file system access across multiple AZs.
+
+---
+
+### 4. Bonus Infrastructure Clarification: VPS & NVMe (Live Q&A)
+1. **Definition:**
+   - **VPS (Virtual Private Server):** A virtualized private server hosted by a cloud/hosting provider (e.g., Contabo, Hostinger, GCP).
+   - **NVMe (Non-Volatile Memory Express):** A high-speed storage protocol designed specifically for modern SSDs.
+2. **Explanation (Volatile vs. Non-Volatile Memory):**
+   - **Volatile Memory (e.g., RAM):** Requires continuous electrical power; all data is **lost** immediately when power turns off.
+   - **Non-Volatile Memory (e.g., SSD, NVMe, USB drive, memory card):** **Retains saved data** even after power is switched off, with higher capacity and lower cost per GB than RAM.
+3. **Common mistakes:** Confusing **NVMe** with *NVM* (Node Version Manager) or *NVR/Network Video Management*.
+
+---
+
+### 5. AWS Elastic Beanstalk (PaaS) & Cloud Service Models (IaaS vs. PaaS vs. SaaS)
+1. **Definition:** **AWS Elastic Beanstalk** is a **Platform as a Service (PaaS)** offering for deploying and managing web applications automatically.
+2. **Explanation:** You simply upload your **application source code** (Java, Python, Node.js, etc.) or **Dockerfile/container**, and Elastic Beanstalk automatically provisions and manages the underlying EC2 instances, OS patching, deployment, auto-scaling, health monitoring, VPC isolation, IAM access control, Security Groups, SSL/TLS, and Load Balancing.
+3. **Why it is used:** Lets developers/teams deploy production web apps quickly without manually configuring servers, scaling rules, or OS updates.
+4. **Pricing & Ecosystem:**
+   - **No extra charge for Elastic Beanstalk itself**—you pay **only** for the underlying AWS resources it creates (EC2, EBS, ELB, RDS, S3, SNS).
+   - Supports integration with **RDS, S3, SNS**, and **Load Balancers** (automatically scaling backend capacity behind the load balancer when users grow from 10 to 100+).
+   - Other related AWS app hosting services visible in console: **App Runner, Amplify, Lightsail, Lambda, Fargate**.
+5. **Cloud Service Models Explained in Class (IaaS vs. PaaS vs. SaaS):**
+   - **IaaS (Infrastructure as a Service):** Provider supplies raw compute/network infrastructure; **you** manage the Operating System (e.g., bringing your own Red Hat OS licenses) and application code (Example: **Amazon EC2**).
+   - **PaaS (Platform as a Service):** Provider manages infrastructure **and** OS/runtime; **you** bring only your application code (Example: **AWS Elastic Beanstalk**).
+   - **SaaS (Software as a Service):** Provider manages everything (infra + OS + code); **you** simply log in and use the software (Examples: **Instagram, Gmail, Salesforce**).
+
+---
+
+### 6. Amazon CloudFront (Global CDN) & Edge Locations
+1. **Definition:** **Amazon CloudFront** is AWS's **Global Content Delivery Network (CDN)** service that caches and delivers static and dynamic content to users worldwide with **low latency** and high transfer speeds.
+2. **Explanation (Viral Video Caching & Origin Protection):**
+   - If a video on your origin server suddenly goes viral, millions of simultaneous requests will max out CPU, RAM, and network bandwidth, causing the server to hang and blocking other users.
+   - CloudFront automatically caches a copy of popular content at **Edge Locations** near users. Subsequent users receive the content directly from the nearest Edge Location, dramatically reducing latency and protecting the origin server from overload.
+3. **Region vs. Availability Zone (AZ) vs. Edge Location:**
+   - **Region:** Major geographic area (e.g., Mumbai).
+   - **Availability Zone (AZ):** Main data center cluster(s) inside a Region.
+   - **Edge Location:** Small, localized caching points deployed in many cities worldwide close to end users.
+   - **iPhone Store / Luggage Warranty Shop Analogy from Class:** Instead of making every customer travel 20 km to a flagship store in Mumbai or Delhi, brands partner with small local drop-off/service shops nearby. Similarly, Edge Locations are lightweight local caching points—not full data centers—that serve cached content fast and cheaply.
+4. **Key Console Features & Security:**
+   - **Scope:** **Global** service (not Regional).
+   - **Free Tier:** Includes **100 GB/month** data transfer, global CDN, up to 5 WAF rules, 5 cache behaviors, and 1 domain.
+   - **Advanced/Paid Features:** **Origin Shield**, **Automatic Origin Failover**, **Mutual TLS (mTLS)** (*TLS = Transport Layer Security*), **CAPTCHA challenges** (drops bot traffic before it scales backend servers), and built-in **AWS WAF & AWS Shield DDoS protection**.
+   - **Integrations:** Works seamlessly with **S3, EC2, and Lambda**.
+5. **CloudFront vs. Auto Scaling (Student Q&A):**
+   - **CloudFront** is ideal for **temporary viral spikes and read-heavy cached content** (compared in class to a temporary fix like a body shaper—fast, cheap, stops repeated reads from hitting origin).
+   - **Auto Scaling** is the **permanent compute scaling solution** for dynamic backend processing that cannot simply be served from cache.
+6. **Important points to remember:**
+   - Interview question: *"Which AWS CDN service do you use?"* -> **Amazon CloudFront** (Global service using Edge Locations).
+
+---
+
+### 7. AWS Snowball & Snow Family (Physical Offline Data Migration & Deprecation)
+1. **Definition:** The **AWS Snow Family** consists of physical, ruggedized, tamper-resistant storage/compute devices shipped by AWS to migrate massive volumes of data offline when internet transfer is too slow, expensive, or restricted for security/secrecy.
+2. **Explanation:**
+   - **Ice Ball / Suitcase / Cash Truck Analogy from Class:** Just as transferring huge amounts of cash safely requires a locked suitcase or armored truck rather than carrying loose notes by hand, migrating hundreds of terabytes or petabytes offline uses physical AWS devices plugged directly into your data center and shipped back securely to AWS.
+3. **Snow Family Devices:**
+   - **AWS Snowcone:** Small, portable edge computing and data transfer device.
+   - **AWS Snowball Edge:** Medium/large scale device (Storage Optimized up to ~200 TB and Compute Optimized with EC2-compatible local processing).
+   - **AWS Snowmobile:** Literal shipping container / truck for exabyte-scale migration (**up to 100 Petabytes**).
+4. **CRITICAL STATUS UPDATE (Must Mention in Interviews):**
+   - **AWS Snowmobile** has been **discontinued**.
+   - **AWS Snowball Edge** is being **phased out / retired for new customers** (existing customers can continue using it; no new customer orders after November 7, 2025).
+   - **Modern AWS Replacements:**
+     - **Online Data Migration:** **AWS DataSync**
+     - **Physical Offline Data Transfer:** **AWS Data Transfer Terminal**
+     - **Edge Computing / Hybrid Cloud:** **AWS Outposts**
+     - **Other Migrations:** AWS Partner Solutions.
+
+---
+
+### 8. AWS CI/CD Developer Tools (CodeCommit, CodeBuild, CodeDeploy, CodePipeline, ECR) & Build/Compile Basics
+1. **Definition:** AWS provides a native suite of DevOps/CI/CD services (most prefixed with `Code*`):
+   - **AWS CodeCommit:** Managed Git source code repository (AWS equivalent of GitHub).
+     - **[Additional Clarification]:** AWS discontinued new customer onboarding for CodeCommit in July 2024 (existing customers remain supported); in modern AWS CI/CD pipelines, GitHub, GitLab, or Bitbucket are most commonly connected to CodePipeline.
+   - **AWS CodeBuild:** Fully managed Continuous Integration (CI) service that downloads source code, installs dependencies, compiles/builds code, runs automated unit tests, and outputs deployable artifacts.
+   - **AWS CodeDeploy:** Automates application deployment to EC2, on-premises servers, ECS, or Lambda with deployment logs and zero-downtime deployment strategies.
+   - **AWS CodePipeline:** End-to-end **CI/CD pipeline** orchestrator that runs sequential, conditional, or parallel stages (Source -> Build -> Test -> Deploy) and integrates with Git, CodeCommit, Lambda, and third-party tools.
+   - **Amazon ECR (Elastic Container Registry):** Managed Docker container image registry (AWS equivalent of Docker Hub).
+2. **Understanding "Compiling" and "Building" (Java + Maven Example):**
+   - **Compile:** Translating human-readable source code (e.g., `Hello.java`) into a machine/runtime-executable format (bytecode / binary `0` and `1`).
+     - **[Technical Clarification]:** In Java, `javac` compiles `Hello.java` into platform-independent **Java Bytecode (`Hello.class`)**, which the **JVM (Java Virtual Machine)** then translates/executes as machine binary (`0`/`1`). In languages like C/C++, compilers convert source code directly into native machine binary.
+   - **Popular Build Tools:** **Maven** (Java), **Ant**, **Gradle**, **npm** (Node.js/JS), **MSBuild** (.NET), and AWS's managed service **AWS CodeBuild**.
+   - **What Happens During a Maven Build (`mvn clean package` / `mvn clean install`):**
+     1. **`clean`:** Deletes previous build outputs so stale or broken files are never reused.
+     2. **Dependencies:** Downloads required libraries defined in `pom.xml`.
+     3. **`compile`:** Converts `.java` source files into bytecode (`.class`).
+     4. **`test`:** Runs automated unit tests.
+     5. **`package`:** Bundles compiled code and dependencies into a deployable **Artifact** (**JAR**, **WAR**, **ZIP**, or **Docker Image**), typically named with version/date tags (never hardcoded as `myapp`).
+3. **Important points to remember:**
+   - **Build Output = Artifact** (`.jar`, `.war`, `.zip`, or Docker image).
+   - Know the exact AWS DevOps tool equivalents for interviews (GitHub -> CodeCommit, Maven/Jenkins Build -> CodeBuild, Deploy -> CodeDeploy, Jenkins Pipeline -> CodePipeline, Docker Hub -> ECR).
+
+---
+
+### 9. AWS X-Ray (Distributed Tracing & Bottleneck Analysis)
+1. **Definition:** **AWS X-Ray** is a distributed tracing service used to **analyze, debug, and troubleshoot performance bottlenecks and errors** across distributed and **microservices** applications.
+2. **Explanation:**
+   - **Medical X-Ray Analogy from Class:** Reveals hidden internal application issues that cannot be seen from surface-level checks.
+   - **Bottleneck Analogy from Class:** Flip a wide bucket upside down and water pours out in milliseconds; flip a narrow-necked bottle upside down and the water chokes at the neck (or a pothole narrowing a 100-ft highway creates a traffic jam). X-Ray traces the complete end-to-end request path to show **exactly which microservice or call is causing the slowdown**.
+3. **How it works & Recent Console Update:**
+   - Visualizes the application architecture (service map) and traces live requests flowing across **EC2, Lambda, and microservices**.
+   - Helps identify root causes of latency/errors and supports security/compliance monitoring.
+   - **Console UI Update Shown in Class:** AWS integrated X-Ray tracing directly inside **Amazon CloudWatch** (`CloudWatch -> X-Ray traces / Application Signals`).
+   - **CloudWatch vs. X-Ray:** CloudWatch is the broad observability platform (infrastructure metrics, logs, alarms), whereas **X-Ray** focuses specifically on **deep application-level end-to-end request tracing**.
+
+---
+
+### 10. Deployment Strategies (Rolling, Blue-Green, Canary) & Rollback
+1. **Definition:** Deployment strategies define **how** new application versions replace older versions in production while minimizing downtime and risk.
+2. **Three Core Strategies Covered in Class:**
+   - **1. Rolling Deployment (Number-Based):**
+     - **Chair Analogy from Class:** You have 3 old chairs and limited budget. You buy **1** new chair and sell 1 old chair, repeat one-by-one (or 2-by-2) until all 3 are replaced.
+     - **How it works:** Gradually replaces instances by **count/number** (temporarily running e.g. 4 instances briefly for a 3-instance fleet). Low extra cost.
+   - **2. Blue-Green Deployment (Parallel Environment Cutover):**
+     - **Blue** = Existing/Old production environment (e.g., 3 servers).
+     - **Green** = Brand-new identical production environment (3 new servers).
+     - **How it works:** Deploy and thoroughly test Green alongside Blue. Once verified, switch 100% of user traffic via **DNS/Load Balancer cutover** from Blue to Green. Keep Blue running briefly as a safety net, then destroy Blue once stable.
+     - **Cost & Rollback:** **Most expensive** (you pay for **double infrastructure**—e.g., 6 servers—until Blue is destroyed), but offers the **fastest, cleanest instant rollback** (just switch DNS back to Blue).
+   - **3. Canary Deployment (Percentage-Based Traffic Shift):**
+     - **How it works:** Route a small **percentage** of live traffic (e.g., **5%**) to the new version while **95%** remains on the old version. If metrics stay healthy, gradually increase (`5% -> 15% -> 20% -> 25% -> 100%`). If errors appear, immediately shift traffic back down to 0%.
+     - Also used for staged user rollouts (e.g., *"Newer version available"* opt-in previews or invite-only releases).
+3. **Rollback Strategy:**
+   - Reverting production back to the last known healthy version if a deployment introduces bugs. Supported across **all three strategies** (instant DNS revert in Blue-Green; shifting traffic percentage back to 0% in Canary; re-rolling previous version in Rolling).
+4. **Important points to remember:**
+   - **Rolling** = Gradual by **number** (1 by 1) | Low cost.
+   - **Blue-Green** = Two full environments (**Blue = Old, Green = New**) + DNS switch | **Most expensive** (2x infra) | Instant rollback.
+   - **Canary** = Gradual by **percentage** (5% -> 15% -> 100%) | Minimizes blast radius on live users.
+
+---
+
+## Practical Commands & Code Reference
+
+### 1. Maven Build Lifecycle Commands (Discussed Under CodeBuild)
+```bash
+# Clean previous build outputs, compile, run unit tests, and package into JAR/WAR
+mvn clean package
+
+# Clean, compile, test, package, and install artifact into local Maven repository
+mvn clean install
+```
+- **What it does:** Runs the standard Java build pipeline (`clean -> dependencies -> compile -> test -> package`) to generate a deployable **Artifact** (`.jar` / `.war`).
+- **Precautions:** Always include `clean` so stale files from previous failed builds are wiped before packaging.
+
+### 2. Sample Java Source Code (Compilation Concept Shown in Class)
+```java
+public class Hello {
+    public static void main(String[] args) {
+        System.out.println("Hello World");
+    }
+}
+```
+```bash
+# Compile human-readable Java source code into Java bytecode (Hello.class)
+javac Hello.java
+
+# Run compiled bytecode inside the JVM (Java Virtual Machine)
+java Hello
+```
+- **What it does:** Demonstrates how source code (`Hello.java`) is compiled into bytecode (`Hello.class`) before execution.
+
+### 3. Optional AWS CLI Verification Commands `[Additional Practical Reference — Not Run in Class]`
+```bash
+# List AWS Batch job queues
+aws batch describe-job-queues
+
+# List AWS Glue crawlers
+aws glue list-crawlers
+
+# List Amazon EFS file systems
+aws efs describe-file-systems
+
+# List Elastic Beanstalk applications
+aws elasticbeanstalk describe-applications
+
+# List CloudFront distributions
+aws cloudfront list-distributions
+
+# List AWS CodePipeline pipelines
+aws codepipeline list-pipelines
+
+# List Amazon ECR repositories
+aws ecr describe-repositories
+```
+- **Precautions:** Requires valid AWS CLI credentials (`aws configure`) and IAM read permissions.
+
+---
+
+## Comparisons
+
+### 1. AWS Compute Options: Batch vs. Lambda vs. EKS vs. EC2
+| Feature | AWS Batch | AWS Lambda | Amazon EKS | Amazon EC2 |
+| :--- | :--- | :--- | :--- | :--- |
+| **Service Type** | Managed Batch Service | Serverless (FaaS) | Managed Kubernetes | Virtual Servers (IaaS) |
+| **Workload Style** | Long-running batch jobs | Short event-driven functions | Always-on containerized pods | General 24/7 applications |
+| **Execution Limit** | **No 15-min limit** | **Max 15 min (900s)** | Unlimited (24/7) | Unlimited (24/7) |
+| **Trigger / Control** | Job Queues & Compute Env | Events / APIs & Concurrency | Kubernetes Scheduler / Auto Scaling / Karpenter | Manual / Auto Scaling Group |
+| **Compute Control** | High (EC2, ECS, Fargate, EKS, GPU/Spot) | Low (AWS manages servers) | Container pods on nodes | Full OS & server control |
+| **Pricing Model** | Pay for underlying compute while job runs | Pay per invocation & compute time | Cluster fee + running nodes | Pay while VM is running |
+
+### 2. AWS Storage Comparison: EBS vs. EFS vs. S3
+| Feature | Amazon EBS | Amazon EFS | Amazon S3 |
+| :--- | :--- | :--- | :--- |
+| **Storage Type** | Block Storage | File Storage (Shared FS) | Object Storage (Buckets) |
+| **Analogy** | Internal laptop hard disk | Shared network folder | Google Drive / cloud storage |
+| **Scope** | Single Availability Zone (AZ) | **Regional (Multi-AZ)** | **Global** namespace *(data stored in chosen Region)* |
+| **Multi-EC2 Access** | Typically **1 EC2** at a time *(limited Multi-Attach)* | **Multiple EC2s simultaneously** (Read/Write) | Accessed by unlimited clients via API / IAM Role |
+| **OS Support** | Linux & Windows | Primarily **Linux** | OS-independent (HTTP/API) |
+| **Scaling** | Provision size upfront (Min 8 GB; Free Tier up to 30 GB) | Auto-grows & shrinks automatically | Virtually unlimited |
+| **Relative Cost** | Medium | **Most Expensive** | **Cheapest** |
+| **Best Use Cases** | OS root disk, Databases | Shared files & app uploads across servers | Images, videos, backups, static websites, data lakes |
+
+### 3. Cloud Service Models: IaaS vs. PaaS vs. SaaS
+| Model | Full Form | Managed by Provider | Managed by You | Examples |
+| :--- | :--- | :--- | :--- | :--- |
+| **IaaS** | Infrastructure as a Service | Physical hardware, virtualization | OS (licenses/patching), runtime, app code | Amazon EC2 |
+| **PaaS** | Platform as a Service | Infrastructure + OS + runtime + scaling | Application code / Dockerfile | **AWS Elastic Beanstalk** |
+| **SaaS** | Software as a Service | Everything (infra, OS, application) | Just log in & use | Instagram, Gmail, Salesforce |
+
+### 4. AWS Snow Family & Modern Replacements
+| Legacy Snow Device | Scale / Capacity | Status | Modern AWS Replacement |
+| :--- | :--- | :--- | :--- |
+| **AWS Snowcone** | Small, portable edge & transfer | Phasing out / check regional availability | **AWS Outposts** (Edge/Hybrid) |
+| **AWS Snowball Edge** | Medium/Large (up to ~200 TB) | Retired for new customers (Nov 2025) | **AWS Data Transfer Terminal** (Offline) / **AWS DataSync** (Online) |
+| **AWS Snowmobile** | Exabyte shipping container (up to 100 PB) | **Discontinued** | **AWS DataSync** / **Data Transfer Terminal** / Partner Solutions |
+
+### 5. AWS DevOps CI/CD Tool Mapping
+| DevOps Stage | Popular Industry Tools | AWS Native Equivalent |
+| :--- | :--- | :--- |
+| **Source Code Repository** | Git / GitHub / GitLab | **AWS CodeCommit** *(note: closed to new customers since Jul 2024)* |
+| **Build & Test (CI)** | Maven, Gradle, Ant, npm, MSBuild | **AWS CodeBuild** |
+| **Container Registry** | Docker Hub | **Amazon ECR (Elastic Container Registry)** |
+| **Deployment (CD)** | Ansible / Custom CD scripts | **AWS CodeDeploy** |
+| **CI/CD Pipeline Orchestration** | Jenkins / GitHub Actions / GitLab CI | **AWS CodePipeline** |
+
+### 6. Deployment Strategies: Rolling vs. Blue-Green vs. Canary
+| Feature | Rolling Deployment | Blue-Green Deployment | Canary Deployment |
+| :--- | :--- | :--- | :--- |
+| **How Rollout Works** | Replaces instances gradually **by number** (e.g., 1 by 1) | Runs 2 full environments (**Blue = Old, Green = New**) & switches DNS | Shifts live traffic gradually **by percentage** (5% -> 15% -> 100%) |
+| **Infrastructure Cost** | Low (briefly N+1) | **Highest (2x double cost)** until Blue is deleted | Low–Moderate |
+| **Rollback Speed** | Moderate (re-roll previous version) | **Instant** (flip DNS back to Blue) | Fast (drop new traffic % back to 0%) |
+| **Risk / Blast Radius** | Medium | Low after testing Green (all-or-nothing switch) | **Lowest** (only a small % of users affected first) |
+
+---
+
+## Practical Workflows
+
+### Workflow 1: Running a Large-Scale Batch Job in AWS Batch
+1. Create a **Compute Environment** (choose EC2/Spot, Fargate, ECS, or EKS and configure subnets/IAM roles).
+2. Create a **Job Queue** and link it to your Compute Environment.
+3. Create a **Job Definition** specifying container image (e.g., Amazon Linux), command, CPU/memory/GPU, IAM role, timeouts, and retries.
+4. **Submit a Job** into the Job Queue -> AWS Batch provisions compute, runs the job to completion, writes output (e.g., to S3), and terminates idle compute resources.
+
+### Workflow 2: Sharing Files Across Multiple EC2 Instances with EFS
+1. Create an **Amazon EFS** file system in your VPC across your target Availability Zones.
+2. Ensure Security Groups allow NFS traffic between your EC2 instances and the EFS mount targets.
+3. Mount the single EFS file system onto all participating Linux EC2 instances (e.g., 5 app servers).
+4. Any file written by Server 1 immediately becomes readable and writable by Servers 2–5 without duplicating data.
+
+### Workflow 3: End-to-End AWS CI/CD Pipeline Flow
+1. Developer pushes source code (`Hello.java`, `pom.xml`) to Git / **CodeCommit**.
+2. **AWS CodePipeline** automatically triggers on push.
+3. **AWS CodeBuild** cleans old artifacts, downloads dependencies, compiles code, runs unit tests, and packages a versioned **Artifact** (`.jar`/`.war` or Docker image pushed to **Amazon ECR**).
+4. **AWS CodeDeploy** deploys the new artifact to target servers using a zero-downtime strategy (**Rolling**, **Blue-Green**, or **Canary**).
+5. **CloudWatch + AWS X-Ray** monitor application health and trace request paths for any bottlenecks; if errors spike, execute **Rollback**.
+
+---
+
+## Quick Revision Section
+
+### Important Services & One-Line Purposes
+- **AWS Batch:** Fully managed batch processing at scale (no 15-min limit; supports Spot/EC2/Fargate/ECS/EKS).
+- **AWS Glue:** Serverless **ETL** (Extract, Transform, Load) with Data Catalog & Crawlers (Python/Scala; S3/Redshift).
+- **Amazon EFS:** Regional, multi-AZ **shared Linux file storage** for multiple EC2s (most expensive).
+- **Amazon EBS:** Single-AZ **block storage** disk attached to one EC2 (OS/DB; Free Tier min 8 GB, up to 30 GB).
+- **Amazon S3:** **Cheapest object storage** for media, backups, static sites, and data lakes.
+- **AWS Elastic Beanstalk:** **PaaS** — upload code/Dockerfile, AWS manages infra/OS/scaling/patching (pay only for underlying resources).
+- **Amazon CloudFront:** **Global CDN** caching static & dynamic content at **Edge Locations** for low latency & DDoS/WAF protection.
+- **AWS Snow Family (Legacy):** Offline physical data transfer (Snowcone, Snowball Edge, Snowmobile) -> replaced by **AWS DataSync**, **AWS Data Transfer Terminal**, and **AWS Outposts**.
+- **AWS CI/CD Suite:** **CodeCommit** (Git), **CodeBuild** (Build/Test), **CodeDeploy** (Deploy), **CodePipeline** (CI/CD), **ECR** (Docker Registry).
+- **AWS X-Ray:** Distributed tracing (integrated in CloudWatch) to debug microservices and locate **bottlenecks**.
+
+### Key Differences to Remember
+- **EBS vs. EFS vs. S3:** OS/DB -> **EBS** | Shared files across EC2s -> **EFS** | Media/Backups/Static web/Data lake -> **S3**.
+- **Batch vs. Lambda:** Long heavy jobs + custom compute -> **Batch** | Short (<15 min) event-driven functions -> **Lambda**.
+- **IaaS vs. PaaS vs. SaaS:** Infra only (EC2) vs. Infra+OS/Runtime (Elastic Beanstalk) vs. Ready app (Gmail/Instagram).
+- **Rolling vs. Blue-Green vs. Canary:** Number-based vs. 2x Parallel Environments (costliest) vs. Percentage-based (5% -> 100%).
+- **Volatile vs. Non-Volatile:** RAM loses data on power off; NVMe SSD retains data.
+
+### Interview & Practical Points
+- **Q: Which storage service should you choose for backups/videos vs. OS/database vs. shared files across 5 EC2 instances?**
+  - Backups/videos -> **S3** (cheapest); OS/database -> **EBS**; shared files across 5 EC2 instances -> **EFS** (most expensive).
+- **Q: What is the difference between AWS Batch and AWS Lambda?**
+  - Lambda is fully serverless for short event-driven tasks (max 15 min / 900s), while AWS Batch handles long-running, CPU/memory/GPU-intensive batch jobs with no 15-min cap and customizable compute (EC2/Spot/Fargate/ECS/EKS).
+- **Q: What is Amazon CloudFront, and what are Edge Locations?**
+  - CloudFront is AWS's Global CDN that caches popular content at lightweight local **Edge Locations** near users to cut latency and offload traffic from origin servers.
+- **Q: What is AWS Snowball, and what should you use today instead?**
+  - Snowball Edge (and Snowmobile) were physical offline data migration devices now being retired/discontinued for new customers; today AWS recommends **AWS DataSync** (online), **AWS Data Transfer Terminal** (offline), and **AWS Outposts** (edge/hybrid).
+- **Q: What are the outputs of a build tool like AWS CodeBuild / Maven?**
+  - Compiled, tested, packaged **Artifacts** such as `.jar`, `.war`, `.zip`, or Docker images (stored in **Amazon ECR**).
+- **Q: What does AWS X-Ray do?**
+  - Traces end-to-end requests across microservices/distributed apps (integrated into CloudWatch) to visualize request paths and pinpoint performance **bottlenecks** and errors.
+- **Q: Compare Rolling, Blue-Green, and Canary deployments. Which is most expensive?**
+  - Rolling updates instances by number (1-by-1); Canary shifts traffic by percentage (5% -> 100%); **Blue-Green** runs two full parallel environments (Old Blue + New Green) with instant DNS cutover/rollback and is the **most expensive** due to double infrastructure.
+
+---
+
+## Day 10 Learning Outcome
+
+On Day 10 (the final AWS session completing ~33 AWS services), I learned how to choose and compare specialized AWS compute, data, storage, delivery, migration, and DevOps services: **AWS Batch** vs. Lambda/EKS/EC2, **AWS Glue** (serverless ETL), **EFS vs. EBS vs. S3** (cost, scope, and use cases), **VPS & NVMe** storage fundamentals, **Elastic Beanstalk** (PaaS vs. IaaS/SaaS), **CloudFront** (Global CDN & Edge Locations), the legacy **Snow Family** and its modern replacements (**DataSync, Data Transfer Terminal, Outposts**), AWS's native CI/CD stack (**CodeCommit, CodeBuild, CodeDeploy, CodePipeline, ECR**) plus Java/Maven compilation and artifacts, **AWS X-Ray** distributed tracing for bottlenecks, and the three core zero-downtime deployment strategies (**Rolling, Blue-Green, Canary**) with rollback.

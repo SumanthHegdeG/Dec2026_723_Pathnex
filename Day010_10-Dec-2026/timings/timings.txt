@@ -1,0 +1,37 @@
+# Day 10 – Revision Timings
+**Date:** 10 December 2026
+**Course:** PathNex – DevOps Training
+
+---
+
+## Revision Activities
+
+**Note:** Actual revision timings were not provided for Day 10. The schedule below is a **Suggested Revision Schedule (Not Actual)** covering all Day 10 final AWS session topics. Replace these entries with your actual timings once completed.
+
+### Suggested Revision Schedule (Not Actual)
+- **Session 1 (25 mins – Suggested):** Review AWS Batch (Compute Env, Job Queue, Job Definition) vs. Lambda/EKS/EC2 and AWS Glue (ETL, Data Catalog, Crawlers, Redshift/S3), and browse both UIs in the AWS Console.
+- **Session 2 (25 mins – Suggested):** Revise the EBS vs. EFS vs. S3 storage comparison table (scope, cost hierarchy, Free Tier 8–30 GB EBS limits, IAM Role access to S3) and NVMe/VPS concepts.
+- **Session 3 (25 mins – Suggested):** Review Elastic Beanstalk (IaaS vs. PaaS vs. SaaS), Amazon CloudFront (Global CDN, Edge Locations, WAF/Shield/mTLS), and Snow Family deprecation + modern replacements (DataSync, Data Transfer Terminal, Outposts).
+- **Session 4 (30 mins – Suggested):** Revise AWS CI/CD tool mapping (CodeCommit, CodeBuild, CodeDeploy, CodePipeline, ECR), Maven build lifecycle & artifacts (JAR/WAR/Docker image), AWS X-Ray tracing inside CloudWatch, and Rolling vs. Blue-Green vs. Canary deployment strategies.
+
+Recap with Previous sessions 5 .30 hours 
+---
+
+## Total Revision Time
+- **Actual Completed Revision Time:** Not provided yet *(update after completing your session)*
+- **Suggested Total Revision Duration:** 7 hours 
+
+---
+
+## Key Learning Outcomes
+- Selecting the right AWS compute (Batch vs. Lambda vs. EKS vs. EC2) and storage (EBS vs. EFS vs. S3) service for any scenario.
+- Explaining serverless ETL (AWS Glue), PaaS vs. IaaS/SaaS (Elastic Beanstalk), Global CDN & Edge Locations (CloudFront), and current AWS data migration replacements for Snowball.
+- Mapping AWS native CI/CD services (CodeCommit, CodeBuild, CodeDeploy, CodePipeline, ECR) to industry tools and explaining compilation, Maven build stages, and artifacts.
+- Explaining distributed tracing/bottlenecks with AWS X-Ray and contrasting Rolling, Blue-Green, and Canary deployments with rollback strategies.
+
+---
+
+## Tomorrow's Revision Tasks
+1. Do a 15-minute rapid-fire interview recap across all ~33 AWS services covered so far (Compute, IAM, VPC, Storage, Security, Monitoring/Tracing, CI/CD).
+2. Prepare for tomorrow's **Docker** launch session: verify your EC2 jump server is accessible, check the PathNex GitHub repository link, and brush up on basic Linux commands (`ls`, `cd`, `pwd`, `grep`, `chmod`, `ssh`).
+3. Keep note of the deployment strategies (Rolling, Blue-Green, Canary) to revisit in depth when Kubernetes begins.
