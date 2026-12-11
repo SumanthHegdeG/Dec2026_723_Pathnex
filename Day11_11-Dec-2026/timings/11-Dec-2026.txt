@@ -1,0 +1,37 @@
+# Day 11 – Revision Timings
+**Date:** 11 December 2026
+**Course:** PathNex – DevOps Training
+
+---
+
+## Revision Activities
+
+**Note:** Actual revision timings were not provided for Day 11. The schedule below is a **Suggested Revision Schedule (Not Actual)** covering all Day 11 Docker theory and EC2 hands-on topics. Replace these entries with your actual timings once completed.
+
+### Suggested Revision Schedule (Not Actual)
+- **Session 1 (25 mins – Suggested):** Review Docker fundamentals, VM vs. Container architecture (Hypervisors, shared Host OS kernel, `containerd` in K8s 1.24), and the Linux/Windows container compatibility matrix.
+- **Session 2 (30 mins – Suggested):** Revise Dockerfile instructions (`FROM`, `WORKDIR`, `COPY`, `RUN`, `CMD`, `ENTRYPOINT`, `EXPOSE`), multiple-entry precedence rules, Registries (Docker Hub, ECR, Nexus, Harbor, JFrog), Docker Compose, Docker Networking (5 drivers + commands), and Docker Volumes.
+- **Session 3 (45 mins – Suggested):** Hands-on EC2 lab: install Docker via `dnf`, start `systemctl`, add `ec2-user` to `docker` group, write a custom Node.js Dockerfile (`-f`), run `docker build` and `docker run -d --name -p 8010:80`, open Security Group ports, verify in browser, inspect inside with `docker exec -it`, and clean up with `docker system prune -a`.
+- **Session 4 (15 mins – Suggested):** Practise answering Day 11 Docker interview questions aloud (VM vs. Container, `RUN` vs. `CMD` vs. `ENTRYPOINT`, default network `bridge`, port ranges `0–1023` / `1024–49151` / `49152–65535`, and `docker system prune`).
+
+2hours previous day's Content revision 
+---
+
+## Total Revision Time
+- **Actual Completed Revision Time:** Not provided yet *(update after completing your session)*
+- * Total Revision Duration:** arround 8 hours
+
+---
+
+## Key Learning Outcomes
+- Clearly contrasting Virtual Machines (Hypervisors, Guest OS) with Docker Containers (shared Host OS kernel, `containerd`) and explaining OS compatibility limits.
+- Writing Dockerfiles cleanly and knowing exact build-time vs. runtime and precedence rules for `RUN`, `CMD`, and `ENTRYPOINT`.
+- Mastering Docker Networking drivers (`bridge` default, `host`, `overlay`, `none`, `macvlan`), persistent Docker Volumes, and IANA port ranges.
+- Installing Docker on AWS EC2, building/running/debugging containerized Node.js applications with host-to-container port mapping (`-p`), entering containers (`docker exec -it`), and managing disk space with `docker system prune`.
+
+---
+
+## Tomorrow's Revision Tasks
+1. Repeat the Day 11 hands-on Docker lab from memory (build versions `v1` through `v4` from the PathNex GitHub repo without copying blindly, testing different host-to-container port mappings).
+2. Practise creating a custom Docker network (`docker network create`), connecting a running container (`docker network connect`), inspecting it (`docker network inspect`), and cleaning up with `docker system prune -a`.
+3. Prepare for tomorrow's **Kubernetes** session by reviewing container orchestration (`Docker Swarm` vs. `Kubernetes`), `containerd` (K8s 1.24), and the Day 10 deployment strategies (Rolling, Blue-Green, Canary).
