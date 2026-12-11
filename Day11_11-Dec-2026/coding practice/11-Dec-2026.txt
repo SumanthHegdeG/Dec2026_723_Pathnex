@@ -1,0 +1,423 @@
+# Day 11 – Docker Fundamentals, Architecture, Dockerfile, Networking, Volumes, Ports & Hands-On EC2 Deployment
+**Date:** 11 December 2026
+
+
+---
+
+## Detailed Technical Notes
+
+### 1. What Is Docker & Why Containerization Is Needed
+1. **Definition:** **Docker** is a **containerization tool** that packages an application together with all its dependencies, libraries, runtime, and configuration inside a lightweight, isolated environment called a **container**.
+   - **Interview Tip from Class:** Avoid opening your answer with *"Docker is an open-source tool..."*—it sounds memorized and basic. Mention open-source only when comparing tools or when specifically asked. Lead directly with: *"Docker is a containerization tool that packages an application and all its dependencies so it runs consistently across any environment."*
+2. **Explanation (Why Package Dependencies?):**
+   - **CD Game / Smartphone Box Analogies from Class:** Just like an old game CD that worked on a friend's PC because drivers were already installed (but failed on yours), or buying a brand-new phone and struggling to find its matching cover/charger/screen guard, application code often runs in **Dev** (where packages already exist) and fails in **Staging** or **Production**.
+   - Docker ships the application **and** every required dependency in one portable box, ensuring identical behavior across **Dev, Staging, and Production** regardless of the host machine.
+3. **Key Benefits:** Portability, resource efficiency, process isolation, version control (tagged images), and seamless CI/CD & microservices integration.
+
+---
+
+### 2. Containers vs. Virtual Machines (VMs) & Hypervisors
+1. **Definition:**
+   - **Bare Metal Server:** A dedicated physical server without shared tenancy (very expensive in cloud environments).
+   - **Hypervisor:** Software or firmware that divides a physical server's hardware (CPU, RAM, storage, network) into multiple independent Virtual Machines (like buying a 100 kg sack of sugar in bulk and splitting it into 1 kg packets).
+     - **Type 1 (Bare Metal Hypervisor):** Runs directly on physical hardware (e.g., **VMware ESXi**, **Microsoft Hyper-V**). Used by enterprises and cloud providers.
+     - **Type 2 (Hosted Hypervisor):** Runs on top of an existing Host OS like Windows/macOS (e.g., **VirtualBox**, **VMware Workstation**).
+   - **Virtual Machine (VM):** Hardware-level virtualization where each VM runs its own **full Guest OS** and **separate OS kernel**.
+   - **Container:** OS-level virtualization where all containers on a machine **share the Host OS kernel** while staying isolated at the process level.
+2. **Explanation (PG vs. Own Flat Analogy from Class):**
+   - **VM = Your Own Flat:** Full privacy and strong isolation, but you must buy and maintain your own kitchen, fridge, and furniture (full Guest OS + kernel) -> heavy, slow to set up (minutes), and you must patch every VM separately.
+   - **Container = Single Room in a PG:** Shares common infrastructure like kitchen and lobby (Host OS kernel) -> lightweight, fast startup (seconds), easy to move/scale, and patching the host protects the kernel.
+   - **Main Trade-off / Disadvantage of Containers:** Because containers share the Host OS kernel, if the host kernel is compromised or crashes, **all containers on that host are impacted** (whereas separate VM kernels isolate failures more strongly).
+3. **Modern Container Runtime (Interview Point):**
+   - Containers are managed by a **container runtime**—today the standard runtime is **`containerd`**.
+   - **Kubernetes 1.24 Migration Point:** Starting in **Kubernetes 1.24**, Kubernetes removed `dockershim` (Docker Engine shim) in favor of **`containerd`**. You can mention migrating Kubernetes clusters from `1.23` to `1.24` by switching from Docker to `containerd`.
+
+---
+
+### 3. Container OS Compatibility Matrix (Linux vs. Windows)
+1. **Explanation:** Because containers rely on the host operating system's kernel, OS compatibility follows four combinations:
+   - **Linux container on Linux host:** Works natively.
+   - **Windows container on Windows host:** Works natively.
+   - **Linux container on Windows host:** Works. *(Technical Clarification: On Windows laptops, Docker Desktop runs Linux containers using a lightweight Linux kernel VM via WSL 2 / Hyper-V.)*
+   - **Windows container on Linux host:** **DOES NOT WORK** — a Windows container requires a Windows OS kernel, which a Linux host does not have.
+2. **Important points to remember:** Out of the 4 host/container combinations, **Windows container on Linux host** is the one combination that cannot run.
+
+---
+
+### 4. Dockerfile Lifecycle & Core Instructions
+1. **Core Docker Workflow (Memorize This Sequence):**
+   ```text
+   Dockerfile (stored in Git)  --[docker build]-->  Docker Image (stored in Registry)  --[docker run]-->  Docker Container
+   ```
+   - **1 Dockerfile** can build **multiple Images**.
+   - **1 Image** can launch **multiple Containers**.
+   - To modify a running container permanently: edit the **Dockerfile** -> build a **new Image** -> launch a **new Container**.
+2. **Essential Dockerfile Instructions:**
+   - **`FROM <base-image>`:** Defines the starting **base image** (like choosing a thin-crust vs. regular pizza base, or picking a prebuilt paratha—choose the right base image such as `node:18`, `ubuntu`, `nginx`, or **`alpine`**).
+     - **Image Size Optimization Tip:** Use **`alpine`** (the smallest lightweight Linux base image) to minimize Docker image size.
+   - **`WORKDIR <path>`:** Sets the default working directory inside the container (kitchen analogy—every subsequent `COPY`, `RUN`, or `CMD` operates relative to this folder).
+   - **`COPY <source> <destination>`:** Copies files/folders from the local host (relative or absolute path; `.` = current directory, `..` = parent directory) into the container destination (`.` = current `WORKDIR`).
+   - **`RUN <command>`:** Executes commands **during image build time** (e.g., installing packages like `RUN apt-get update && apt-get install -y nginx`). Like preparing a restaurant's base gravy before serving—baked permanently into the image and **cannot be overridden at runtime**.
+   - **`CMD ["executable", "param"]`:** Defines the **default command** executed at **container runtime** when the container starts (like optional salt/toppings when serving). **Easily overridden** by passing a command in `docker run`.
+   - **`ENTRYPOINT ["executable"]`:** Defines the **main executable** at **container runtime**. Designed to always run and is **harder to override** (requires the explicit `--entrypoint` flag in `docker run`).
+   - **`EXPOSE <port>`:** Documents the port on which the application inside the container listens.
+3. **Multiple Instructions Precedence (High-Priority Interview Question):**
+   - Multiple **`RUN`** instructions -> **ALL execute** one by one in sequence.
+   - Multiple **`CMD`** instructions -> **ONLY the LAST `CMD`** takes effect.
+   - Multiple **`ENTRYPOINT`** instructions -> **ONLY the LAST `ENTRYPOINT`** takes effect.
+
+---
+
+### 5. Docker Images, Docker Hub & Container Registries
+1. **Definition:**
+   - **Docker Image:** A **read-only template** containing application code, runtime, libraries, environment variables, and files needed to create a container.
+   - **Docker Registry:** Any storage service (public or private) where Docker images are pushed and pulled.
+   - **Docker Hub:** Docker's default public/central registry hosting prebuilt images (offers both free and paid plans).
+2. **Popular Container Registries Covered in Class:**
+   - **Docker Hub:** Free public repos + paid tiers.
+   - **Amazon ECR (Elastic Container Registry):** AWS managed private registry (paid).
+   - **Sonatype Nexus:** Free community/self-hosted edition (plus paid pro).
+   - **Harbor:** Free open-source self-hosted registry.
+   - **JFrog Artifactory:** Self-managed & cloud plans (paid/enterprise tiers).
+3. **Cost Optimization & Storage Distinction:**
+   - Delete obsolete/unused old images (e.g., 5-year-old builds) from paid registries like ECR to save storage costs.
+   - **Where files live:** **Dockerfiles** live in **Git** (GitHub/GitLab/CodeCommit); **Docker Images** live in a **Container Registry** (Docker Hub/ECR/Harbor/Nexus/JFrog).
+
+---
+
+### 6. Docker Engine, Docker Compose & Container Orchestration
+1. **Docker Engine Components:**
+   - **Docker Daemon (`dockerd` / `containerd`):** Core engine running containers.
+   - **Docker CLI:** Command-line client to interact with the daemon.
+   - **REST API:** Interface allowing external tools/programs to control Docker.
+2. **Docker Compose:**
+   - Tool for defining and running **multi-container** applications (e.g., Web App + Database + Networks + Volumes) in a single **YAML** file (`docker-compose.yml`).
+3. **Container Orchestration (Managing Many Containers at Scale):**
+   - **Docker Swarm:** Docker's built-in native clustering and orchestration tool.
+   - **Kubernetes (K8s):** Industry-standard open-source orchestration platform (originally from Google) for automating deployment, scaling, and management of containers across clusters (covered next).
+
+---
+
+### 7. Docker Networking (5 Drivers & Commands)
+1. **Definition:** Docker containers are isolated by default; **Docker Networks** control how containers talk to each other, to the host, and to external networks.
+2. **5 Core Docker Network Drivers (Frequently Asked in Interviews):**
+   - **`bridge` (DEFAULT):** Automatically assigned if no network is specified. Allows containers on the **same Docker host (same EC2/VM)** to communicate over an isolated virtual network.
+   - **`host`:** Container shares the host machine's network stack directly (best for maximum network performance).
+   - **`overlay`:** Connects containers across **multiple Docker hosts/VMs** (used in Docker Swarm / multi-host clusters).
+   - **`none`:** Disables all external networking (only loopback remains). Must be explicitly specified because omitting `--network` defaults to `bridge`. Used for strict security, isolation, compliance, and offline testing.
+   - **`macvlan`:** Assigns a dedicated MAC address to a container so it appears as a physical device directly on the LAN.
+3. **Interview Tip:** Never say generic textbook placeholders like `my_net` or `my_app` when reciting commands—use a realistic name (e.g., `docker network create pathnext-net` or the interviewer's/company's name) to prove you understand it is a custom variable.
+4. **Syntax and commands:**
+```bash
+# List all Docker networks
+docker network ls
+
+# Create a custom Docker network
+docker network create pathnext-net
+
+# Inspect detailed network configuration (JSON)
+docker network inspect pathnext-net
+
+# Connect a container (by name or container ID) to a network
+docker network connect pathnext-net december-batch
+
+# Disconnect a container from a network
+docker network disconnect pathnext-net december-batch
+
+# Remove a Docker network
+docker network rm pathnext-net
+```
+
+---
+
+### 8. Docker Volumes (Persistent Storage)
+1. **Definition:** **Docker Volumes** provide **persistent external storage** for Docker containers.
+2. **Explanation:** By default, container data is **ephemeral** (temporary, like a water bubble)—if a container is deleted, all data written inside it is permanently lost.
+   - **Will (*Vasiyatnama*) Analogy from Class:** If a person passes away without writing down their knowledge or will, it is gone forever. Writing it into a book/will preserves it—and multiple people can read/write to that shared record.
+   - Volumes persist data across container restarts and removals and can be **shared across multiple containers**.
+
+---
+
+### 9. Network Ports, Port Ranges & AWS Security Groups
+1. **Definition:** A **Port** is a numbered communication endpoint where a specific application listens on a server (ticket counter window analogy from class: even if the ticket clerk is inside, you can only access them if that exact numbered window is open).
+2. **Standard IANA Port Ranges (High-Priority Interview Topic):**
+   - **`0 – 1023` (Well-Known / System Ports):** Reserved for standard services (e.g., SSH = `22`, HTTP = `80`, HTTPS = `443`).
+   - **`1024 – 49151` (Registered Ports):** Assigned to registered user/application services (e.g., Node.js commonly uses `3000`, Tomcat/alt HTTP `8080`).
+   - **`49152 – 65535` (Dynamic / Private / Ephemeral Ports):** Used for temporary client connections and private apps.
+3. **Docker Port Mapping (`-p <HOST_PORT>:<CONTAINER_PORT>`):**
+   - Traffic flows **left to right**: external browser hits `<EC2-Public-IP>:<HOST_PORT>` -> AWS Security Group must allow `<HOST_PORT>` -> Docker forwards it to `<CONTAINER_PORT>` where the app listens inside the container.
+   - **Lab Examples:**
+     - `-p 3000:3000`: Outside hits `3000` -> Node.js listens on `3000`.
+     - `-p 8010:80`: Outside hits `8010` -> Node.js listens on `80` inside the container (hitting `80` directly on the EC2 host fails because port `80` is not mapped/opened).
+
+---
+
+### 10. Hands-On EC2 Docker Deployment & Live Troubleshooting Takeaways
+1. **Lab Environment Setup:**
+   - Provisioned an AWS EC2 `t3.micro` (`ap-south-1`) using `terraform plan` and `terraform apply` (after fixing the subnet ID from VPC).
+   - Transferred files from local machine to EC2 using `scp -i`.
+   - Installed Docker on Amazon Linux using **`dnf`** (OS package manager awareness: Amazon Linux 2023 uses `dnf`, older Amazon Linux/RHEL uses `yum`, Ubuntu/Debian uses `apt`).
+   - Enabled and started the Docker service via `systemctl`, and added `ec2-user` to the `docker` group (`sudo usermod -aG docker ec2-user`) + re-logged in via SSH to avoid typing `sudo` before every Docker command.
+2. **Live Errors Encountered & How They Were Fixed:**
+   - **`docker: command not found`:** Docker was not installed yet -> installed via `sudo dnf install docker -y`.
+   - **Daemon not running / `permission denied`:** Started daemon (`sudo systemctl start docker`) and added user to `docker` group (`sudo usermod -aG docker ec2-user`) + re-SSH'd.
+   - **Custom Dockerfile filename (`123` / `docker-file` instead of `Dockerfile`):** Running `docker build -t pathnext 123` failed -> fixed by passing `-f` for the filename and `.` for the build context: `docker build -t pathnext -f 123 .`
+     - **[Technical Clarification]:** The trailing `.` in `docker build -t <tag> -f <file> .` specifies the **build context** (the local directory Docker reads files from for `COPY` instructions), while the built image itself is saved inside Docker's internal local image store.
+   - **`COPY` / `CMD` filename mismatch:** Renamed app file locally to `v4`, causing `COPY pathnex-app-v4.js` to fail with `not found` -> updated both `COPY` and `CMD` inside `docker-file` to match `v4`.
+   - **Web page unreachable / SSH dropped:** Opened port `3000` (and later `8010`) in the EC2 Security Group; when deleting rules accidentally removed SSH port `22`, re-added port `22` to restore SSH access.
+   - **Browser cache:** After opening port `8010` in the Security Group, verified the page loaded cleanly (`http://<EC2-IP>:8010`).
+
+---
+
+### 11. Brief Concepts Mentioned in Class Q&A
+- **Nginx:** Primarily a high-performance **web server** (can also be configured separately as a reverse proxy/load balancer).
+- **Bastion Host:** A hardened public-facing entry-point server (like the main gate of a gated compound) used to securely SSH into internal private servers.
+- **DevOps vs. FinOps:** **FinOps** (Cloud Financial Operations) requires understanding cloud architecture and resource costs first—build strong **DevOps** fundamentals before specializing in FinOps.
+
+---
+
+## Practical Commands Reference
+
+### 1. Provisioning EC2, Copying Files & Installing Docker on Amazon Linux
+```bash
+# Provision EC2 via Terraform
+terraform plan
+terraform apply
+
+# Copy an application file from local machine to EC2 over SSH
+scp -i pathnext.pem app-v1.js ec2-user@<EC2-PUBLIC-IP>:/home/ec2-user/
+
+# Install Docker on Amazon Linux (dnf package manager)
+sudo dnf install -y docker
+
+# Verify Docker installation
+which docker
+
+# Start, enable, and check Docker service status
+sudo systemctl start docker
+sudo systemctl enable docker
+sudo systemctl status docker
+
+# Allow ec2-user to run Docker commands without sudo (log out & SSH back in after)
+sudo usermod -aG docker ec2-user
+exit
+```
+- **Precautions:** Adding a user to the `docker` group only takes effect after logging out (`exit`) and reconnecting. Never delete port `22` (SSH) from your EC2 Security Group while editing inbound rules.
+
+### 2. Sample Dockerfile (Demonstrated in Class)
+```dockerfile
+FROM node:18
+WORKDIR /december2026
+COPY 56 .
+CMD ["node", "56"]
+```
+- **What it does:** Pulls the prebuilt `node:18` image from Docker Hub, sets `/december2026` as the working directory inside the container, copies local file `56` into `/december2026`, and starts it with `node 56`.
+
+### 3. Building Images & Running Containers
+```bash
+# Build image from default "Dockerfile" in current directory
+docker build -t pathnext .
+
+# Build image from a custom-named Dockerfile (e.g., "123" or "docker-file")
+docker build -t pathnext -f 123 .
+docker build -t filev4 -f docker-file .
+
+# List all local Docker images
+docker images
+
+# Run a container in detached mode (-d) with a name and port mapping (-p host:container)
+docker run -d --name december-batch -p 3000:3000 pathnext
+docker run -d --name final -p 8010:80 filev4
+```
+- **Arguments & Options:**
+  - `-t`: Tags/names the resulting image.
+  - `-f`: Specifies a custom Dockerfile name (required when the file is not literally named `Dockerfile`).
+  - `.`: Build context directory (current folder).
+  - `-d`: Detached mode (runs container in the background).
+  - `--name`: Assigns a custom name to the container.
+  - `-p <HOST_PORT>:<CONTAINER_PORT>`: Maps host port to container port.
+
+### 4. Inspecting, Managing & Entering Containers
+```bash
+# List currently running containers
+docker ps
+
+# List ALL containers (both running and stopped)
+docker ps -a
+
+# Open an interactive shell inside a running container (by name or ID)
+docker exec -it december-batch /bin/sh
+# (or /bin/bash if bash is installed)
+
+# Stop a running container
+docker stop december-batch
+
+# Remove a stopped container
+docker rm december-batch
+
+# Remove a Docker image
+docker rmi pathnext
+
+# Pull / Push an image from / to a Registry
+docker pull node:18
+docker push <registry>/<repo>:<tag>
+```
+- **Precautions:** Use `docker exec -it` (not `docker inspect`) to step inside a running container. Inside the container, you can check `whoami`, `hostname`, `pwd`, and `ls` to verify copied files.
+
+### 5. Reclaiming Disk Space (`docker prune` – Crucial Interview Command)
+```bash
+# Remove stopped containers, unused networks, dangling images, and build cache
+docker system prune
+
+# Remove ALL unused images (not just dangling) plus stopped containers & networks
+docker system prune -a
+
+# Targeted cleanup commands
+docker container prune    # Remove all stopped containers
+docker image prune        # Remove unused/dangling images
+docker volume prune       # Remove unused volumes
+docker network prune      # Remove unused networks
+```
+- **Precautions:** `docker system prune -a` and `docker volume prune` permanently delete unused images and unattached volumes—verify no needed stopped containers or data volumes exist before confirming.
+
+---
+
+## Comparisons
+
+### 1. Virtual Machines (VMs) vs. Docker Containers
+| Feature | Virtual Machine (VM) | Docker Container |
+| :--- | :--- | :--- |
+| **Virtualization Level** | Hardware virtualization (via Hypervisor) | OS-level virtualization (via Container Runtime) |
+| **OS & Kernel** | Full Guest OS + **separate kernel** per VM | **Shares Host OS kernel** |
+| **Size** | Large (GBs) | Small / Lightweight (MBs) |
+| **Boot / Startup Time** | Slow (minutes) | **Fast (seconds)** |
+| **Resource Overhead** | High CPU, RAM, storage | Minimal CPU, RAM, storage |
+| **Isolation / Security** | **Strongest** (hardware/kernel isolation) | Process-level isolation (host kernel compromise affects all) |
+| **Patching Effort** | Must patch every VM separately | Patch the single Host OS kernel |
+| **Portability** | Less portable | **Highly portable** across Dev/Stage/Prod |
+| **Management Tools** | VMware ESXi, VirtualBox, Hyper-V | Docker, Podman, **`containerd`** |
+| **Real-World Analogy** | Owning an independent Flat | Living in a single room in a PG |
+
+### 2. Container OS Compatibility (Host vs. Container)
+| Host OS | Container OS | Runs Successfully? |
+| :--- | :--- | :--- |
+| Linux | Linux | **Yes** |
+| Windows | Windows | **Yes** |
+| Windows | Linux | **Yes** *(via WSL 2 / Linux VM in Docker Desktop)* |
+| **Linux** | **Windows** | **No** *(requires Windows kernel)* |
+
+### 3. Dockerfile `RUN` vs. `CMD` vs. `ENTRYPOINT`
+| Feature | `RUN` | `CMD` | `ENTRYPOINT` |
+| :--- | :--- | :--- | :--- |
+| **When It Executes** | **Image Build Time** (`docker build`) | **Container Runtime** (`docker run`) | **Container Runtime** (`docker run`) |
+| **Primary Purpose** | Install packages, create files, prep image | Provide default startup command/arguments | Define main executable of container |
+| **Can Be Overridden at `docker run`?** | **No** (baked into image layer) | **Yes — easily** (pass command in `docker run`) | Harder (requires `--entrypoint` flag) |
+| **If Multiple Entries Exist** | **ALL execute** sequentially | **Only the LAST one runs** | **Only the LAST one runs** |
+| **Food Analogy** | Base gravy cooked beforehand | Optional toppings/salt at serving | Core dish always served |
+
+### 4. Docker Network Drivers
+| Driver | Default? | Scope / Connectivity | Primary Use Case |
+| :--- | :--- | :--- | :--- |
+| **`bridge`** | **Yes (Default)** | Containers on the **same Docker host** | Standalone containers on one EC2/VM |
+| **`host`** | No | Shares host machine's network stack | High network performance workloads |
+| **`overlay`** | No | Across **multiple Docker hosts** | Multi-host clusters (Docker Swarm) |
+| **`none`** | No | No external network (loopback only) | Strict security, isolation, compliance, offline testing |
+| **`macvlan`** | No | Direct physical LAN (assigned MAC address) | Legacy apps needing physical network identity |
+
+### 5. Docker Hub vs. Private Container Registries
+| Registry | Type | Pricing / Hosting |
+| :--- | :--- | :--- |
+| **Docker Hub** | Public & private default registry | Free tier + Paid tiers |
+| **Amazon ECR** | AWS Managed Private Registry | Paid (AWS storage/transfer) |
+| **Sonatype Nexus** | Self-hosted Artifact & Docker Registry | Free Community Edition + Paid |
+| **Harbor** | Open-source Self-hosted Registry | Free (Open Source) |
+| **JFrog Artifactory** | Enterprise Artifact & Docker Registry | Paid / Self-managed tiers |
+
+### 6. Standard Network Port Ranges
+| Range | Category | Examples |
+| :--- | :--- | :--- |
+| **`0 – 1023`** | Well-Known / System Ports | SSH (`22`), HTTP (`80`), HTTPS (`443`) |
+| **`1024 – 49151`** | Registered Ports | Node.js (`3000`), Alt HTTP (`8080`) |
+| **`49152 – 65535`** | Dynamic / Private / Ephemeral Ports | Temporary client connections & private services |
+
+---
+
+## Practical Workflows
+
+### Workflow 1: End-to-End Node.js App Deployment with Docker on AWS EC2
+1. Launch an Amazon Linux EC2 instance (manually or via `terraform apply`) and SSH into it.
+2. Install, start, and configure Docker permissions:
+   ```bash
+   sudo dnf install -y docker
+   sudo systemctl start docker
+   sudo systemctl enable docker
+   sudo usermod -aG docker ec2-user
+   exit
+   # Reconnect via SSH
+   ```
+3. Prepare your application file (e.g., `v4` listening on port `80`) and Dockerfile (`docker-file`):
+   ```dockerfile
+   FROM node:18
+   WORKDIR /pathnex-app
+   COPY v4 .
+   CMD ["node", "v4"]
+   ```
+4. Build the Docker image and verify it:
+   ```bash
+   docker build -t filev4 -f docker-file .
+   docker images
+   ```
+5. Run the container in detached mode with host-to-container port mapping:
+   ```bash
+   docker run -d --name final -p 8010:80 filev4
+   docker ps
+   ```
+6. Open TCP port **`8010`** in the EC2 instance's AWS **Security Group** (keep port `22` open for SSH).
+7. Access the live app in your browser at `http://<EC2-PUBLIC-IP>:8010`.
+8. *(Optional Verification)* Enter the running container to inspect files:
+   ```bash
+   docker exec -it final /bin/sh
+   pwd && ls && exit
+   ```
+
+---
+
+## Quick Revision Section
+
+### Important Commands & Purposes
+- `docker build -t <name> -f <dockerfile> .` – Build an image from a custom-named Dockerfile using current folder as build context.
+- `docker images` – List local Docker images.
+- `docker run -d --name <cname> -p <host>:<container> <image>` – Launch a detached named container with port mapping.
+- `docker ps` / `docker ps -a` – List running containers / all containers (including stopped).
+- `docker exec -it <container> /bin/sh` – Open an interactive shell inside a running container.
+- `docker stop <c>` / `docker rm <c>` / `docker rmi <img>` – Stop container / delete container / delete image.
+- `docker pull <img>` / `docker push <img>` – Pull image from registry / push image to registry.
+- `docker network ls | create | inspect | connect | disconnect | rm` – Manage Docker networks.
+- `docker system prune` / `docker system prune -a` – Free up disk space by deleting unused/dangling containers, networks, and images.
+
+### Key Concepts & Differences to Remember
+- **Lifecycle:** `Dockerfile` (Git) -> `Docker Image` (Registry) -> `Docker Container` (Running process).
+- **Default Docker Network:** **`bridge`** (not `none`).
+- **Smallest Base Image:** **`alpine`**.
+- **Runtime Shift:** Kubernetes 1.24 replaced Docker (`dockershim`) with **`containerd`**.
+- **Ephemeral vs. Persistent:** Container storage is ephemeral (lost on delete); use **Docker Volumes** for persistence and sharing across containers.
+
+### Interview & Practical Points
+- **Q: What is the difference between a Virtual Machine and a Docker Container?**
+  - VMs virtualize hardware via a Hypervisor and each runs a full Guest OS and separate kernel (heavy, slow boot, stronger isolation). Containers virtualize at the OS level and share the Host OS kernel (lightweight, fast boot in seconds, highly portable, process-level isolation).
+- **Q: Can a Windows container run on a Linux host?**
+  - **No.** Windows containers require a Windows kernel. Linux on Linux, Windows on Windows, and Linux on Windows all work.
+- **Q: Explain `RUN` vs. `CMD` vs. `ENTRYPOINT`, and what happens if there are multiple entries of each?**
+  - `RUN` runs at **build time** (all entries execute; not overridable at runtime). `CMD` and `ENTRYPOINT` run at **container runtime** (only the **last** entry executes). `CMD` is easily overridden by `docker run`; `ENTRYPOINT` sets the main executable and needs `--entrypoint` to override.
+- **Q: What are the 5 Docker network drivers and which one is default?**
+  - **`bridge` (default)**, `host`, `overlay`, `none`, and `macvlan`.
+- **Q: How do you free up disk space on a Docker server that is running full?**
+  - Run **`docker system prune`** (or **`docker system prune -a`**) to delete stopped containers, unused networks, and dangling/unused images (plus targeted `docker volume prune` if unused volumes exist).
+- **Q: Explain `-p 8010:80` in `docker run`.**
+  - Maps **Host port `8010`** (left) to **Container port `80`** (right). External users hit port `8010` on the EC2 host (allowed via Security Group), and Docker forwards traffic to port `80` inside the container.
+
+---
+
+## Day 11 Learning Outcome
+
+On Day 11, I learned Docker from fundamentals through a complete hands-on EC2 deployment: how containers package dependencies to eliminate environment mismatches, how Containers differ from VMs and Hypervisors (`containerd`, shared Host OS kernel, OS compatibility matrix), how to write and build Dockerfiles (`FROM`, `WORKDIR`, `COPY`, `RUN` vs. `CMD` vs. `ENTRYPOINT`), how Docker Registries, Docker Compose, Docker Networking (`bridge`, `host`, `overlay`, `none`, `macvlan`), Docker Volumes, and IANA Port Ranges work, and how to install Docker on Amazon Linux EC2 (`dnf`, `systemctl`, `usermod`), build/run/exec into containerized Node.js apps with custom port mappings (`-p`), troubleshoot live build/Security Group issues, and reclaim disk space using `docker system prune`.
