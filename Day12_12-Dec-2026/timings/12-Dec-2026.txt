@@ -1,0 +1,57 @@
+Day 12 – Revision Timings
+Date: 12 December 2026
+Course: PathNex – DevOps Training
+
+================================================================================
+SUGGESTED REVISION SCHEDULE (NOT ACTUAL)
+================================================================================
+Note: Actual revision timings were not provided for Day 12. The schedule below
+is a suggested plan starting after 11:30 AM—update these slots with your actual
+completed timings once finished.
+
+Suggested Revision Activities:
+1. 11:30 AM – 12:00 PM (30 mins)
+   - Revise Kubernetes Overview & Control Plane components (`kube-apiserver`,
+     `etcd`, `kube-controller-manager`, `kube-scheduler`, `cloud-controller-manager`)
+   - Practice explaining the Hotel Receptionist & Foreign Minister analogies aloud.
+
+2. 12:00 PM – 12:30 PM (30 mins)
+   - Revise Worker Node components (`kubelet`, `kube-proxy`, Container Runtime,
+     Pods) and draw the full `kubectl create deployment nginx --image=nginx --replicas=2`
+     flowchart + feedback loop from memory.
+
+3. 12:30 PM – 01:00 PM (30 mins)
+   - Revise Namespaces (4 default namespaces) and all 5 Service Types
+     (`ClusterIP`, `NodePort` 30000–32767, `LoadBalancer`, `ExternalName`,
+     `Headless Service`) with their EKS behaviors.
+
+4. 01:00 PM – 01:30 PM (30 mins)
+   - Review AWS EKS console configuration options (Custom vs. Quick/Auto Mode,
+     IAM Role, 2-subnet VPC requirement, Standard 14-month $0.10/hr vs. Extended
+     26-month $0.60/hr FinOps rules) WITHOUT clicking Create.
+5. 3:00PM - 9PM- Revisited previous sessions 
+Total Suggested Revision Time (Not Actual): 8 Hours
+
+================================================================================
+KEY LEARNING OUTCOMES TO REVISE
+================================================================================
+- Difference between Control Plane (Master) and Worker Node (Minion) components.
+- Central communication rule: every component communicates only via `kube-apiserver`.
+- Exact Pod lifecycle flow: API Server -> etcd -> Deployment Controller ->
+  ReplicaSet Controller -> Pending Pod -> Scheduler -> Kubelet -> CRI -> Running.
+- Why Pod is the smallest K8s unit and why Pods (not containers) receive IPs.
+- Logical isolation via Namespaces and purpose of all 4 default namespaces.
+- Service types and NodePort range (`30000–32767`) for interview readiness.
+- AWS EKS lifecycle management and FinOps cost optimization ($0.10/hr vs $0.60/hr).
+
+================================================================================
+TOMORROW'S REVISION TASKS (DAY 13 PREPARATION)
+================================================================================
+1. Redraw the Kubernetes architecture and Deployment-to-Pod flowchart in 5 minutes
+   without looking at notes.
+2. Revise Docker Image -> ECR -> Kubernetes Pod connection (Day 11 + Day 12) before
+   starting hands-on Kubernetes/EKS cluster labs.
+3. Begin watching the PathNex "Kubernetes Upgrade Without Downtime" (~2h 24m)
+   session in chunks to reinforce EKS upgrades and add-on management.
+4. Keep AWS IAM Role / VPC Subnet / Security Group fundamentals (Day 8) fresh for
+   hands-on EKS cluster provisioning.
