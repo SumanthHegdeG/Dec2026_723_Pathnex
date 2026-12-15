@@ -1,0 +1,734 @@
+Day 12 – Kubernetes Overview, Architecture, Execution Flow, Namespaces, Services & AWS EKS Walkthrough
+Date: 12 December 2026
+Course: PathNex – DevOps Training
+
+================================================================================
+1. KUBERNETES (K8s) OVERVIEW & CONTAINER ORCHESTRATION
+================================================================================
+
+1. Definition:
+   Kubernetes (abbreviated as K8s) is an open-source container orchestration
+   platform used to automate the deployment, scaling, and management of
+   containerized applications across a cluster of machines.
+
+2. Why It Is Called "K8s":
+   The abbreviation "K8s" comes from the 8 letters between 'K' and 's' in
+   "Kubernetes" (K + u-b-e-r-n-e-t-e + s).
+
+3. Origin & Open-Source Ecosystem:
+   - Originally developed by Google and now maintained as an open-source project
+     under the CNCF (Cloud Native Computing Foundation).
+   - Instructor Analogy (Bottled Water): Just like water is free in nature, yet
+     different brands (Bisleri, etc.) package and sell it with added convenience,
+     Kubernetes is free/open-source while cloud providers package it as managed
+     services (e.g., AWS EKS — Elastic Kubernetes Service).
+
+4. Bridge from Day 11 (Docker) to Day 12 (Kubernetes):
+   - In Day 11, Docker handled packaging an application:
+     Dockerfile -> Container Image -> Push to Container Registry (ECR / Docker Hub)
+   - Kubernetes is a separate orchestration layer that pulls those images from
+     the registry and runs, scales, heals, and load-balances containers across
+     multiple servers (machines).
+   - Preview of CI vs. CD Boundary:
+     * CI (Continuous Integration): Writing Dockerfile -> Building Image -> Pushing to ECR.
+     * CD (Continuous Deployment): Deploying and running that image on Kubernetes.
+
+5. Core Tasks Handled by Kubernetes:
+   - Deploying and managing containers across multiple machines.
+   - Scaling applications up or down based on workload.
+   - Load balancing traffic across healthy application instances.
+   - Managing cluster networking and storage.
+   - Continuously maintaining the desired application state (high availability,
+     scalability, and reliability).
+
+================================================================================
+2. KUBERNETES ARCHITECTURE – PART 1: CONTROL PLANE (MASTER NODE)
+================================================================================
+
+1. Definition & Role:
+   The Control Plane (Master Node) is the "brain" of the Kubernetes cluster.
+   It manages the overall cluster, makes global decisions (such as scheduling
+   where Pods run), and maintains the cluster's desired state. Application
+   workloads do not normally run here; they run on Worker Nodes.
+
+2. Golden Communication Rule:
+   No Control Plane or Worker Node component communicates directly with another
+   component or directly with etcd. EVERY component communicates strictly
+   through the API Server (kube-apiserver).
+
+3. Key Control Plane Components:
+
+   A. API Server (kube-apiserver)
+      - Definition: The single entry point and central communication hub for the
+        entire Kubernetes cluster.
+      - How It Works: Exposes the Kubernetes REST API, receives requests (from
+        users via kubectl, worker nodes, controllers, etc.), processes them
+        through Authentication, Authorization (RBAC), Validation, and Admission
+        checks, and updates cluster state in etcd.
+      - Instructor Analogy 1 (Hotel Receptionist):
+        In a hotel, guests, waiters, plumbers, and staff never call the hotel
+        owner or bypass the desk directly—everyone communicates through the
+        Receptionist. The API Server acts as that receptionist.
+      - Instructor Analogy 2 (Hotel Check-in):
+        * Authentication = Checking your ID card to verify who you are.
+        * Authorization (RBAC) = Checking whether you are allowed entry (e.g.,
+          not on a police blacklist / permitted to perform that action).
+
+   B. etcd
+      - Definition: A distributed key-value store that holds all cluster state
+        data, configuration data, and cluster metadata.
+      - What It Stores: Details of Pods, Deployments, Services, desired counts
+        (e.g., 5 pods currently running vs. 6 desired), and cluster state.
+      - Why It Is Used: Acts as the single source of truth for maintaining the
+        desired state of the cluster.
+      - Instructor Analogy: The Human Brain / Hotel Guest Register that tracks
+        who checked in, how many people are inside, and what the current state is.
+
+   C. Controller Manager (kube-controller-manager)
+      - Definition: The component responsible for ensuring that the current
+        (actual) state of the cluster continuously matches the desired state.
+      - How It Works: Continuously watches cluster state (via the API Server)
+        for changes or failures and takes corrective actions (reconciliation).
+        Example: If workload increases and 4 Pods are desired while only 3 exist,
+        the Controller Manager requests the API Server to create the 4th Pod.
+      - Instructor Analogy: A Company Manager who monitors team workload and
+        decides how many resources are required to get the job done.
+      - Built-in Controllers Mentioned in Class:
+        1. ReplicaSet Controller: Ensures the desired number of Pod replicas are
+           always running.
+        2. Deployment Controller: Manages Deployments (does not create Pods
+           directly; instructs the ReplicaSet Controller to create Pods).
+        3. Job Controller: Handles batch jobs.
+        4. Node Controller: Handles Worker Node lifecycle and monitoring.
+
+   D. Scheduler (kube-scheduler)
+      - Definition: Watches for newly created Pods that have no assigned Worker
+        Node (Node = NONE) and selects the most appropriate Worker Node for them.
+      - Placement Factors Checked:
+        * Available CPU and Memory resources
+        * Affinity rules
+        * Taints and Tolerations
+        * Node constraints
+      - Instructor Analogy: The Client/Seating Coordinator who looks at available
+        desks and rules, and decides exactly which chair (Worker Node) a newly
+        created Pod will sit on.
+
+   E. Cloud Controller Manager (cloud-controller-manager)
+      - Definition: Manages cloud-provider-specific resources (such as Load
+        Balancers, storage volumes, or integrations with services like AWS ELB/S3)
+        by abstracting cloud-specific logic out of the core Controller Manager.
+      - Instructor Analogy (Foreign Minister / Videsh Mantri):
+        Just as a country only needs a Foreign Minister when communicating with
+        external countries, the Cloud Controller Manager is only needed when
+        running Kubernetes on a Cloud Provider (AWS EKS, GCP, Azure).
+      - Important Point: On an on-premises (on-prem) Kubernetes cluster with no
+        cloud provider integration, the Cloud Controller Manager is NOT used.
+
+================================================================================
+3. KUBERNETES ARCHITECTURE – PART 2: WORKER NODES (MINIONS)
+================================================================================
+
+1. Definition & Role:
+   Worker Nodes (also known as Minions) are the actual servers/machines where
+   application workloads (Pods/containers) run.
+
+2. EC2 Server vs. Kubernetes Node (Instructor Analogy):
+   - A normal person becomes a "Pilot" after earning a pilot's license or a
+     "Lawyer" after earning a law degree—they are still the same human being.
+   - Similarly, a standard AWS EC2 instance (server) becomes a Kubernetes "Node"
+     once it is registered with the Kubernetes cluster. Underneath, it is still
+     a server.
+
+3. Key Worker Node Components:
+
+   A. Kubelet
+      - Definition: An agent that runs on every Worker Node.
+      - Responsibilities:
+        * Communicates with the Control Plane's API Server.
+        * Ensures that assigned Pods and their containers are running and match
+          the desired state defined by the Control Plane.
+        * Continuously reports node and Pod health/status ("haal-chaal") back to
+          the API Server so etcd stays up to date.
+
+   B. Kube-proxy
+      - Definition: A network component running on each Worker Node that
+        maintains network rules so Pods can communicate with each other and with
+        Services inside the cluster.
+      - How It Works: Configures routing rules on the node, typically using
+        iptables or IPVS.
+      - Instructor Mnemonic (Avoiding Confusion Between Kubelet & Kube-proxy):
+        Think of College Proxy Attendance — you only ask a friend with a strong
+        "network" to mark your proxy attendance.
+        Therefore: kube-proxy = Networking!
+
+   C. Container Runtime
+      - Definition: The underlying software responsible for pulling container
+        images from registries (ECR, Docker Hub, etc.), creating containers, and
+        managing their runtime lifecycle.
+      - Supported Runtimes: containerd, CRI-O.
+      - Deprecation Warning: dockerd (dockershim) was last used in Kubernetes
+        version 1.23 and is NOT used after Kubernetes 1.23 (removed in 1.24+).
+      - [Additional Clarification]:
+        In class, "CRI-O" was occasionally used loosely when referring to the
+        runtime layer. Technically, CRI (Container Runtime Interface) is the
+        standard plugin interface that kubelet calls to communicate with any
+        compliant runtime. CRI-O and containerd are two separate CRI-compliant
+        implementations (AWS EKS uses containerd by default).
+
+   D. Pods
+      - Definition: The smallest and simplest deployable object in Kubernetes.
+        A Pod acts as a logical host/wrapper for one or more containers.
+      - Why Kubernetes Uses Pods Instead of Managing Containers Directly:
+        * Instructor Analogy (Cricket Kit): Playing casual street cricket needs
+          no gear, but playing professional/academy cricket requires a complete
+          kit (pads, gloves, helmet). Kubernetes operates on the Pod wrapper,
+          not raw containers directly.
+      - Key Characteristics:
+        * Smallest Managed Unit (Interview Trap!): Even though a container runs
+          inside a Pod, the smallest Kubernetes object is the POD—not the
+          container—because Kubernetes manages Pods while the Container Runtime
+          (containerd/CRI-O) manages containers inside them.
+        * Multi-Container Support: Usually one container per Pod, but a Pod can
+          run multiple tightly coupled containers when required.
+        * Networking (IP Address): Each Pod gets its own unique IP address.
+          Containers do NOT get individual IP addresses; traffic reaches a
+          container via the Pod's IP and container port.
+        * Ephemeral Nature & Storage: Pods are temporary (ephemeral). If a Pod
+          is deleted or recreated, its local storage is lost and it gets a new IP.
+          External/persistent storage is attached when data must survive restarts.
+        * Resource Planning (Bed/Chair Analogy): Pod sizing/resources are planned
+          based on what the container requires before scheduling onto a node.
+
+      - [Technical Correction – PathNex PDF Slide Wording]:
+        The PDF slide states: "Pods in the same Kubernetes deployment can share
+        networking and storage resources and are scheduled together onto the
+        same worker node."
+        Clarification: That behavior applies to **containers inside the SAME
+        Pod** (which share one Pod IP, communicate over localhost, share mounted
+        volumes, and are always co-scheduled on the same Worker Node). Separate
+        **Pods within a Deployment** each receive their own distinct IP address
+        and are normally distributed across different Worker Nodes for high
+        availability (as accurately illustrated in the PDF's own flowchart).
+
+      - [Additional Clarification – Container Crash vs. Pod Recreation]:
+        In class Q&A, it was noted that Kubernetes restarts the Pod on crash.
+        More precisely:
+        * If a container process inside an existing Pod crashes, kubelet restarts
+          the **container** inside that same Pod (same Pod IP, restart count
+          increments).
+        * If a Pod itself is deleted, evicted, or its Worker Node fails, the
+          ReplicaSet Controller creates a brand-new replacement **Pod** (which
+          receives a new IP address and may be scheduled on another node).
+        * If the underlying container **image** itself is corrupt/broken, it must
+          be fixed in the Dockerfile, rebuilt, and pushed again (CI workflow).
+
+================================================================================
+4. COMPLETE EXECUTION FLOWCHART & RECONCILIATION FEEDBACK LOOP
+================================================================================
+
+Command Analysed:
+kubectl create deployment nginx --image=nginx --replicas=2
+
+Step-by-Step Execution Flow:
+
+┌──────────────────────────┐
+│           USER           │
+│  kubectl create          │
+│  deployment nginx        │
+│  --image=nginx           │
+│  --replicas=2            │
+└────────────┬─────────────┘
+             │
+             ▼
+┌──────────────────────────┐
+│        API SERVER        │
+│  • Authentication        │
+│  • Authorization (RBAC)  │
+│  • Validation            │
+│  • Admission checks      │
+└────────────┬─────────────┘
+             │
+             ▼
+┌──────────────────────────┐
+│           etcd           │
+│  Stores desired state:   │
+│  "nginx = 2 replicas"    │
+└────────────┬─────────────┘
+             │  (API Server notifies / Controllers watch)
+             ▼
+┌──────────────────────────┐
+│    CONTROLLER MANAGER    │
+│  Deployment Controller   │
+│            ↓             │
+│  ReplicaSet Controller   │
+│            ↓             │
+│  Creates Pod objects     │
+└────────────┬─────────────┘
+             │
+             ▼
+┌──────────────────────────┐
+│        POD OBJECT        │
+│  Pod 1 -> Pending        │
+│  Pod 2 -> Pending        │
+│  Node = NONE             │
+└────────────┬─────────────┘
+             │  (Scheduler watches for unscheduled Pods)
+             ▼
+┌──────────────────────────┐
+│        SCHEDULER         │
+│  Checks:                 │
+│  • CPU / Memory          │
+│  • Taints / Tolerations  │
+│  • Affinity              │
+│  • Node constraints      │
+└────────────┬─────────────┘
+             │
+             ▼
+┌──────────────────────────┐
+│      NODE SELECTED       │
+│  Pod 1 -> Worker Node 1  │
+│  Pod 2 -> Worker Node 2  │
+└────────────┬─────────────┘
+             │  (Kubelet watches its assigned Pods)
+             ▼
+┌──────────────────────────┐
+│         KUBELET          │
+│  "This Pod belongs to    │
+│   my node; make sure     │
+│   it is running."        │
+└────────────┬─────────────┘
+             │  (via CRI)
+             ▼
+┌──────────────────────────┐
+│    CRI-O / CONTAINERD    │
+│  • Pull image            │
+│  • Create container      │
+│  • Start container       │
+└────────────┬─────────────┘
+             │
+             ▼
+┌──────────────────────────┐
+│     NGINX CONTAINER      │
+│         RUNNING          │
+└──────────────────────────┘
+
+[Additional Clarification – Control Path]:
+During the initial verbal overview, the instructor briefly sketched the API
+Server/Controller Manager calling the runtime directly before walking through
+the exact flowchart above. Always follow the flowchart sequence:
+API Server <-> Kubelet -> CRI (containerd / CRI-O). Neither the API Server nor
+the Controller Manager talks directly to containerd/CRI-O.
+
+Reconciliation Feedback Loop (Self-Healing):
+
+┌──────────────────┐
+│  Desired State   │
+│  nginx = 2 Pods  │
+└────────┬─────────┘
+         │
+         ▼
+    Controllers
+         │
+         ▼
+    Actual State
+         │
+  ┌──────┴──────────────────────┐
+  │                             │
+Matches?                 Doesn't match?
+  │                             │
+  ▼                             ▼
+ YES             Take corrective action / reconcile
+                                │
+                                └──────► repeat
+
+Core Principle of Kubernetes:
+You declare what you want (Desired State) -> Kubernetes continuously reconciles
+the cluster so Actual State matches Desired State.
+
+Partial Failure Example Discussed in Class:
+If 2 replicas are desired and 1 Pod is running while 1 Pod fails/dies:
+- Kubelet reports the state change to the API Server -> etcd reflects 1 running.
+- Controller Manager detects mismatch (1 actual vs. 2 desired).
+- Kubernetes reconciles ONLY the 1 missing Pod (it does NOT recreate both Pods).
+
+================================================================================
+5. KUBERNETES NAMESPACES
+================================================================================
+
+1. Definition:
+   Namespaces divide cluster resources into separate logical/virtual environments
+   within the same physical Kubernetes cluster.
+
+2. Why Namespaces Are Used:
+   - Organizing resources cleanly.
+   - Isolating applications from one another.
+   - Managing access control (RBAC) and resource quotas (CPU/RAM limits).
+   - Supporting multi-team or multi-project environments on a shared cluster.
+
+3. Instructor Analogy (Office Floor vs. Cabins):
+   - If you rent an open office hall with no partitions for Engineering,
+     Management, and HR, noise from one team disturbs others and one team might
+     walk over and take another team's chairs (resources).
+   - Building separate cabins isolates teams and caps what each team can consume.
+   - Real-World DevOps Use Case: If an experimental or misbehaving application
+     spikes CPU/RAM, namespace resource quotas stop it from crashing the entire
+     cluster/EC2 node and affecting other teams' production workloads.
+
+4. Important Conceptual Point (Logical, Not Physical):
+   Namespaces do NOT physically pin Pods to a single Worker Node. They are a
+   logical/virtual boundary—Pods inside the same namespace can be scheduled
+   across multiple Worker Nodes while still obeying that namespace's quotas and
+   access permissions.
+
+5. Four Default Namespaces in Kubernetes (Interview Must-Know):
+   1. default:
+      Used automatically when no namespace is specified while creating resources
+      (like a visitor sitting in the office common area if no cabin is assigned).
+   2. kube-system:
+      Contains core Kubernetes system components (DNS, scheduler, controller
+      manager, etcd, etc.).
+   3. kube-public:
+      Readable/accessible by all users; mainly holds public cluster information
+      (like a public notice board—never place private/sensitive resources here).
+   4. kube-node-lease:
+      Tracks Worker Node heartbeats (periodic health checks/pings) and node
+      availability so the Control Plane knows whether a node is alive before
+      scheduling Pods onto it.
+
+================================================================================
+6. KUBERNETES SERVICES & SERVICE TYPES (WITH AWS EKS BEHAVIOR)
+================================================================================
+
+1. Definition & Problem Solved:
+   A Service defines a logical group of Pods and provides a stable, reliable way
+   to communicate with them.
+   - Problem: Pods are ephemeral—every time a Pod restarts or is replaced, its
+     IP address changes. Other services cannot hardcode changing Pod IPs.
+   - Solution: A Service provides:
+     1. A stable IP address
+     2. A stable DNS name
+     3. Built-in load balancing across matching Pods
+   - How It Finds Pods: Uses **labels and selectors** to identify target Pods
+     and automatically routes traffic to healthy Pods even as they scale or
+     restart.
+
+2. The 5 Kubernetes Service Types:
+
+   A. ClusterIP (Default)
+      - Scope: Internal to the cluster only.
+      - Use Case: Microservices communicating with each other inside the cluster.
+      - EKS Behavior: No external internet access; only Pods inside the same
+        cluster can reach it.
+      - Instructor Analogy: Office Intercom / Hotel internal phone extensions
+        (e.g., dialing 201 internally, whereas calling outside requires dialing 0).
+
+   B. NodePort
+      - Scope: External (limited).
+      - Use Case: Basic external access by opening a static port on EVERY Worker
+        Node (commonly used for development/testing, NOT production).
+      - Port Range (IMPORTANT INTERVIEW QUESTION):
+        30000 – 32767 (automatically assigned from this range).
+      - Access Format: <NodeIP>:<NodePort>
+      - Why It Is "Limited" / Not for Production:
+        * Exposes raw Worker Node IP instead of a proper domain name (e.g.,
+          pathnex.com).
+        * If a Worker Node restarts, its Public IP can change.
+      - Common Troubleshooting Point:
+        If NodePort traffic cannot reach the application externally, verify that
+        the Worker Node's AWS Security Group inbound rules allow the assigned
+        NodePort (within 30000–32767).
+      - IPv4 Quick Check from Class:
+        An IP like 279.x.x.x is invalid because each IPv4 octet has a maximum
+        value of 255 (valid range: 0–255).
+
+   C. LoadBalancer
+      - Scope: External (preferred for production).
+      - Use Case: Exposes web apps or APIs to the public internet using a
+        cloud-managed load balancer.
+      - EKS Behavior:
+        * Triggers the Cloud Controller Manager to provision an AWS ELB
+          (Classic, NLB, or ALB depending on configuration).
+        * Routes external traffic to backend Pods across Worker Nodes.
+      - Student Q&A (AWS ELB vs. K8s LoadBalancer):
+        There is no separate hardware product—Kubernetes creates and manages the
+        exact same AWS Elastic Load Balancer (ELB) visible in the AWS Console.
+
+   D. ExternalName
+      - Scope: Maps a Kubernetes Service name to an external DNS name.
+      - Use Case: Integrating with external systems (such as an external database
+        or legacy service running outside the Kubernetes cluster).
+      - EKS Behavior: Does not create typical Kubernetes endpoints; returns a
+        CNAME DNS redirection.
+      - Interview Tip from Instructor: Rarely used in day-to-day setups. If you
+        have not used it in production, briefly state what it does (maps to an
+        external DNS) and honestly mention you haven't implemented it yet.
+
+   E. Headless Service (ClusterIP: None)
+      - Scope: Internal.
+      - Use Case: Direct service discovery, commonly used with **StatefulSets**
+        (e.g., databases, Apache Kafka, Cassandra) where Pods have unique,
+        ordered identities (0, 1, 2, 3...).
+      - EKS Behavior: Setting ClusterIP to None prevents allocating a single
+        Service IP; DNS directly returns the list of individual Pod IPs for
+        direct Pod-to-Pod communication.
+
+================================================================================
+7. AWS EKS CONSOLE WALKTHROUGH, VERSION LIFECYCLE & FINOPS STRATEGY
+================================================================================
+
+1. Creating an EKS Cluster – UI Best Practices & Warnings:
+   - Never Use "Quick Configuration" or "EKS Auto Mode" for Learning:
+     * Quick Create and Auto Mode automatically provision extra managed features
+       that increase AWS costs and hide core architecture details.
+     * Always choose **Custom Configuration** and disable **EKS Auto Mode**.
+   - PRACTICE WARNING:
+     Do NOT click "Create" on an EKS cluster during UI exploration—an EKS
+     Control Plane starts billing immediately ($0.10/hr) and requires proper
+     cleanup to avoid unwanted AWS bills.
+
+2. Cluster IAM Role:
+   - Requires an IAM Role with EKS permissions (e.g., AmazonEKSClusterPolicy) so
+     the EKS Control Plane can manage AWS resources (EC2, ELB, etc.).
+   - Day 8 Recap: Actual permissions always live inside the **IAM Policy**, not
+     the User, Group, or Role itself.
+
+3. Kubernetes Release Cycle & AWS EKS Support Pricing (CRITICAL REAL-WORLD / FINOPS TOPIC):
+   - Upstream Kubernetes Release Cadence:
+     A new Kubernetes minor version is released roughly every **4 months**.
+   - AWS EKS Adoption Lag:
+     AWS typically releases the new version in EKS about **~1 month** after the
+     upstream Kubernetes release (after internal AWS testing).
+     (Example viewed in console: Kubernetes v1.37).
+
+   - Standard Support:
+     * Duration: **14 months** from EKS version release.
+     * Cost: **$0.10 per hour** per EKS cluster.
+     * End-of-Support Behavior: If you stay on Standard Support only and do not
+       upgrade before 14 months expire, AWS **automatically upgrades** your
+       cluster to the next minor version (e.g., 1.37 -> 1.38) without asking—
+       which can break applications with version-specific dependencies.
+
+   - Extended Support:
+     * Duration: Adds **12 additional months** after Standard Support ends
+       (Total maximum lifecycle = 14 + 12 = **26 months**).
+     * Cost: **$0.60 per hour** (6x cost: $0.10 base + $0.50 extended fee).
+     * Billing Rule: Even if Extended Support is selected at cluster creation,
+       you still pay only $0.10/hr during the first 14 months. The 6x charge
+       ($0.60/hr) begins ONLY if you cross the 14-month Standard Support deadline
+       (and you are billed only for the exact hours/days spent in Extended Support).
+     * Hard Limit: After 26 months, AWS forces an upgrade regardless.
+
+   - Real-World DevOps / FinOps Business Impact:
+     * Upgrading clusters proactively (every ~4 months) prevents the 6x cost
+       jump. Example from class: Across large organizations with many clusters,
+       an upgrade delay turning a $100,000 EKS bill into $600,000 wastes $500,000
+       (~₹4.5+ Crore). Keeping clusters upgraded directly justifies Senior DevOps
+       compensation.
+     * Business Trade-off Exception: Sometimes companies intentionally pay
+       Extended Support if an unready dependency upgrade risks a much larger
+       outage (e.g., paying $500K in Extended Support to avoid a $5M business loss).
+
+   - On-Premises vs. Cloud Version Compliance (Analogy):
+     Like drinking home-stored water/grains vs. checking expiry dates on bottled
+     water at a store—on-prem clusters let you run older versions without AWS
+     Extended Support fees (you manage your own risk), whereas managed cloud
+     services enforce strict version lifecycles.
+
+4. Networking, Observability & Add-ons in EKS Console:
+   - VPC & Subnets: Must select **at least 2 subnets** (across Availability Zones).
+   - Security Groups: Attach a custom Security Group or allow EKS to create one.
+   - Cluster Endpoint Access:
+     * Public and Private: Accessible both externally and inside the VPC.
+     * Private only: Not accessible over the public internet.
+   - Observability / Metrics (Prometheus, CloudWatch Control Plane Logging):
+     Keep all optional logging/metrics **OFF** during practice to avoid extra
+     AWS charges.
+   - EKS Add-ons (Car Accessories Analogy):
+     Extra functional components installed on the cluster (like headlights,
+     bumper guards, or accessories on a new car). Each add-on has a version
+     matched to the Kubernetes cluster version and must also be upgraded during
+     cluster upgrades.
+
+5. Recommended Self-Study Session from Instructor:
+   Watch the PathNex live session **"Kubernetes Upgrade Without Downtime"**
+   (~2 hours 24 minutes) to understand zero-downtime EKS version and add-on
+   upgrades in production.
+
+================================================================================
+8. PRACTICAL COMMANDS DEMONSTRATED / DISCUSSED
+================================================================================
+
+1. Create a Kubernetes Deployment (Imperative Command from Flowchart):
+```bash
+kubectl create deployment nginx --image=nginx --replicas=2
+```
+- What it does: Sends a request to the API Server to create a Deployment named
+  `nginx`, which creates a ReplicaSet that maintains 2 Pods running the `nginx`
+  container image.
+- Arguments & Options:
+  * `create deployment`: Imperative subcommand to create a Deployment resource.
+  * `nginx`: Name of the Deployment.
+  * `--image=nginx`: Container image to pull from the registry (Docker Hub by default).
+  * `--replicas=2`: Desired number of Pod copies to run.
+- Precautions:
+  * If no `-n <namespace>` flag is specified, the Deployment is created inside
+    the `default` namespace.
+  * Requires a configured `kubeconfig` pointing to a running cluster and valid
+    RBAC permissions.
+
+2. [Additional Clarification – Common Verification Commands for Upcoming Labs]:
+(Not executed live today, included for quick reference once cluster labs begin.)
+```bash
+# View all namespaces (default, kube-system, kube-public, kube-node-lease)
+kubectl get namespaces
+
+# View running Pods in the default namespace (or add -A for all namespaces)
+kubectl get pods -o wide
+
+# View Services and their types (ClusterIP, NodePort, LoadBalancer)
+kubectl get services
+
+# View registered Worker Nodes and their status
+kubectl get nodes
+```
+
+================================================================================
+9. KEY COMPARISON TABLES
+================================================================================
+
+Table 1: Control Plane vs. Worker Node Components
++------------------------+---------------------------+----------------------------------------+
+| Plane / Node           | Component                 | Primary Responsibility                 |
++------------------------+---------------------------+----------------------------------------+
+| Control Plane (Master) | kube-apiserver            | Entry point, auth/authz, central hub   |
+| Control Plane (Master) | etcd                      | Key-value store for cluster state      |
+| Control Plane (Master) | kube-controller-manager   | Reconciles actual vs. desired state    |
+| Control Plane (Master) | kube-scheduler            | Assigns Pending Pods to Worker Nodes   |
+| Control Plane (Master) | cloud-controller-manager  | Cloud ELB/storage APIs (cloud only)    |
++------------------------+---------------------------+----------------------------------------+
+| Worker Node (Minion)   | kubelet                   | Node agent; runs Pods & reports status |
+| Worker Node (Minion)   | kube-proxy                | Node networking rules (iptables/IPVS)  |
+| Worker Node (Minion)   | Container Runtime         | Pulls images & runs containers (CRI)   |
+| Worker Node (Minion)   | Pods                      | Smallest K8s unit hosting containers   |
++------------------------+---------------------------+----------------------------------------+
+
+Table 2: Kubernetes Service Types (with AWS EKS Behavior)
++------------------+---------------------+--------------------------------------+---------------------------+
+| Service Type     | Scope               | Access / EKS Behavior                | Primary Use Case          |
++------------------+---------------------+--------------------------------------+---------------------------+
+| ClusterIP        | Internal (Default)  | Stable internal IP; no external      | Internal microservice     |
+|                  |                     | access                               | communication             |
++------------------+---------------------+--------------------------------------+---------------------------+
+| NodePort         | External (Limited)  | Opens static port (30000–32767) on   | Dev / testing access      |
+|                  |                     | every node (<NodeIP>:<NodePort>)     | (NOT production)          |
++------------------+---------------------+--------------------------------------+---------------------------+
+| LoadBalancer     | External (Prod)     | Provisions AWS ELB (Classic/NLB/ALB) | Public production web     |
+|                  |                     | via Cloud Controller Manager         | apps & APIs               |
++------------------+---------------------+--------------------------------------+---------------------------+
+| ExternalName     | External DNS Map    | Maps service name to external DNS    | Integrating external DBs  |
+|                  |                     | (no standard K8s endpoints)          | or legacy systems         |
++------------------+---------------------+--------------------------------------+---------------------------+
+| Headless         | Internal            | DNS returns direct Pod IPs instead   | StatefulSets (Kafka,      |
+| (ClusterIP:None) |                     | of a single Service IP               | Cassandra, Databases)     |
++------------------+---------------------+--------------------------------------+---------------------------+
+
+Table 3: AWS EKS Standard Support vs. Extended Support vs. On-Premises
++--------------------+-------------------+------------------------+-----------------------------+
+| Feature            | EKS Standard      | EKS Extended           | On-Premises K8s             |
++--------------------+-------------------+------------------------+-----------------------------+
+| Duration           | 14 months         | +12 months (26 total)  | Self-managed (no AWS cap)   |
+| EKS Cluster Cost   | $0.10 / hour      | $0.60 / hour (6x)      | No AWS EKS control fee      |
+| End-of-Term Action | Forced auto-      | Forced auto-upgrade    | Admin decides upgrade       |
+|                    | upgrade           | after 26 months        | timing & security risk      |
++--------------------+-------------------+------------------------+-----------------------------+
+
+================================================================================
+10. PRACTICAL WORKFLOWS
+================================================================================
+
+Workflow 1: How a Deployment Turns into Running Containers
+1. Engineer runs `kubectl create deployment nginx --image=nginx --replicas=2`.
+2. `kube-apiserver` authenticates, authorizes (RBAC), validates, and saves
+   desired state (`replicas=2`) into `etcd`.
+3. Deployment Controller notifies ReplicaSet Controller -> creates 2 Pod objects
+   in `Pending` state (`Node = NONE`).
+4. `kube-scheduler` evaluates CPU, memory, taints/tolerations, and affinity ->
+   binds Pod 1 to Worker Node 1 and Pod 2 to Worker Node 2.
+5. `kubelet` on each assigned Worker Node detects its Pod -> calls Container
+   Runtime (`containerd`/`CRI-O`) via CRI -> pulls `nginx` image and starts
+   container.
+6. `kubelet` reports `Running` status back to `kube-apiserver` -> `etcd` updated.
+7. Controllers continuously monitor Actual vs. Desired State and reconcile only
+   missing/failed Pods if drift occurs.
+
+Workflow 2: Safe AWS EKS Cluster Console Setup Checklist (Explore Only)
+1. Open AWS Console -> Amazon EKS -> Clusters -> Create Cluster.
+2. Select **Custom configuration** (avoid Quick Create) and disable **EKS Auto Mode**.
+3. Enter Cluster Name and select/create the Cluster IAM Role (`AmazonEKSClusterPolicy`).
+4. Select the latest Kubernetes version (e.g., `1.37`) and review Standard vs.
+   Extended Support lifecycle dates.
+5. Configure VPC with **at least 2 subnets**, appropriate Security Groups, and
+   Endpoint Access (`Public and Private` for CLI access).
+6. Keep optional Observability/Metrics/Control Plane Logging **OFF** to prevent
+   extra costs.
+7. Review required EKS Add-ons and their compatible versions.
+8. STOP before clicking Create during practice unless ready for live lab + full
+   teardown immediately afterward.
+
+================================================================================
+11. QUICK REVISION SECTION
+================================================================================
+
+Important Commands & Purposes:
+- `kubectl create deployment nginx --image=nginx --replicas=2`
+  -> Creates a Deployment with 2 Nginx Pod replicas (triggers full K8s flow).
+
+Important Technical Concepts & Mnemonics:
+- K8s = 8 letters between K and s.
+- API Server = Hotel Receptionist (all components talk ONLY through it).
+- etcd = Cluster Brain / Key-Value State Store.
+- Cloud Controller Manager = Foreign Minister (used in Cloud, NOT on-prem).
+- EC2 + K8s Registration = Worker Node (Pilot/Lawyer analogy).
+- kube-proxy = College Proxy Attendance -> Networking (`iptables`/`IPVS`).
+- Pod = Smallest Kubernetes object (Cricket Kit wrapper around containers).
+- Namespaces = Office Cabins (logical isolation, quotas, RBAC).
+- Services = Stable IP + DNS + Load Balancing via Labels & Selectors.
+
+Key Differences to Remember:
+- **Pod vs. Container:** Kubernetes manages Pods (smallest K8s unit); Container
+  Runtime (`containerd`/`CRI-O`) manages containers inside Pods.
+- **kubelet vs. kube-proxy:** `kubelet` manages Pod lifecycle & talks to API
+  Server; `kube-proxy` manages node networking rules.
+- **Deployment vs. ReplicaSet:** Deployment manages ReplicaSet; ReplicaSet
+  directly creates and maintains the desired number of Pods.
+- **ClusterIP vs. NodePort vs. LoadBalancer:** Internal only vs. static node
+  port (`30000–32767`, dev/test) vs. cloud ELB (production).
+- **EKS Standard vs. Extended Support:** 14 months @ $0.10/hr vs. +12 months
+  (26 total) @ $0.60/hr (6x cost).
+
+Important Interview & Practical Points:
+1. What is the smallest deployable unit in Kubernetes? -> **Pod** (not container).
+2. Does a container get its own IP address? -> **No**, each **Pod** gets its own IP.
+3. Since which Kubernetes version was `dockerd` (dockershim) removed? -> Last
+   used in **1.23**; removed in **1.24+** (replaced by `containerd` / `CRI-O`).
+4. What is the NodePort range? -> **30000–32767**.
+5. Name the 4 default Kubernetes Namespaces -> `default`, `kube-system`,
+   `kube-public`, `kube-node-lease`.
+6. Which component creates AWS ELB when you create a `LoadBalancer` Service? ->
+   **Cloud Controller Manager**.
+7. How often does Kubernetes release a new minor version, and what happens if
+   you ignore EKS upgrades? -> New minor version every **~4 months**; after
+   **14 months**, EKS either forces an auto-upgrade (risking breakage) or charges
+   **6x ($0.60/hr)** under Extended Support for up to 12 more months.
+
+================================================================================
+12. DAY 12 LEARNING OUTCOME
+================================================================================
+
+Today I learned the complete foundational architecture of Kubernetes (Control
+Plane vs. Worker Nodes), traced the end-to-end Pod creation and reconciliation
+loop from `kubectl` to a running container, understood logical isolation using
+Namespaces and stable traffic routing across all five Kubernetes Service types,
+and explored the AWS EKS console including IAM roles, networking requirements,
+add-ons, and real-world FinOps cost implications of Standard vs. Extended
+Kubernetes version support.
