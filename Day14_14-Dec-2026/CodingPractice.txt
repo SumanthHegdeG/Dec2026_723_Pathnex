@@ -1,0 +1,290 @@
+================================================================================
+PATHNEX DEVOPS TRAINING — DAY 14 (CODING PRACTICE & TECHNICAL NOTES)
+================================================================================
+Date       : 14-Dec-2026
+Day        : Day 14 (Kubernetes — Class 3)
+Repository : Dec2026_723_DO
+Topics     : Automating AWS EKS with Terraform (IaC), depends_on & Race
+             Conditions, Cluster Autoscaler Live Demo, EBS CSI & GP3
+             StorageClass, Headless Service & MySQL StatefulSet Hands-on,
+             Labels & Selectors, External Traffic Flow (Ingress), Pod & Node
+             Affinity / Anti-Affinity, Taints & Tolerations
+================================================================================
+
+1. AUTOMATING AWS EKS WITH TERRAFORM (INFRASTRUCTURE AS CODE)
+--------------------------------------------------------------------------------
+- Transitioned from manual console creation (Day 13) to Terraform (`eks-tf`
+  repository) so the entire EKS environment is reproducible in ~11-12 minutes.
+- Core Terraform Workflow:
+  1. `terraform init`  : Initializes provider plugins (fast if `.terraform`
+                         already exists locally).
+  2. `terraform plan`  : Previews exact resources to add/change/destroy.
+  3. `terraform apply` : Displays plan, asks for `yes` confirmation, and builds
+                         all resources automatically (24 components total).
+- 24 Resources Provisioned via Terraform:
+  * EKS Cluster (`aws_eks_cluster`): Version 1.36, Standard upgrade policy,
+    VPC with minimum 2 subnets required, security group, Cluster IAM role.
+  * Managed Node Group (`aws_eks_node_group`): EKS AMI, `t3.small`, Desired=1 /
+    Min=1 / Max=2, optional `remote_access` block (EC2 `.pem` key + SG).
+  * EKS Add-ons (`aws_eks_addon`): `coredns`, `aws-ebs-csi-driver`,
+    `external-dns`, `vpc-cni`, `kube-proxy`, `eks-pod-identity-agent`,
+    `eks-node-monitoring-agent`, `metrics-server` (each with pinned versions).
+  * IAM Roles, Policy Attachments & Pod Identity Associations:
+    - Cluster Role, Worker Node Role (WorkerNode, CNI, ECR policies),
+      EBS CSI Driver Role, Cluster Autoscaler Role & Policy.
+  * Helm Release (`helm_release.cluster_autoscaler`): Installs Cluster
+    Autoscaler directly inside the cluster.
+- Key Terraform Practical Lessons:
+  * Resource Naming: Dot notation in plan (e.g., `helm_release.cluster_autoscaler`)
+    maps to `resource "helm_release" "cluster_autoscaler"` (Terraform's internal
+    reference name vs the actual AWS resource `name` attribute inside the block).
+  * Why Use Variables: Hardcoding cluster names (`Nov` -> `Dec`) forced manual
+    edits in multiple files; variables allow changing a value in one place.
+  * AWS Authentication vs `.pem` Files:
+    - Terraform's AWS provider automatically reads `~/.aws/credentials` (Access
+      Key & Secret Key set by `aws configure`) — never hardcode credentials.
+    - `.pem` key is ONLY for SSH access into worker EC2 instances (optional
+      `remote_access` block inside the Node Group).
+  * Region Pitfall: Old exported shell variables (like `AWS_REGION`) in an
+    unclosed terminal can override code and deploy to the wrong region. Always
+    open a fresh terminal or double-check region in `terraform plan`.
+
+
+2. CONNECTING TO NEW CLUSTER, CLUSTER AUTOSCALER & `depends_on`
+--------------------------------------------------------------------------------
+- Switching Cluster Context:
+  * Checked active cluster with `kubectx` (still pointed to old `PathNex`).
+  * Added new cluster context (cluster name is case-sensitive):
+    `aws eks update-kubeconfig --region ap-south-1 --name PathNex-Dec`
+- Live Issue: `cluster-autoscaler` & `ebs-csi` Pods Stuck in `Pending`:
+  * `kubectl describe pod` revealed: `0/1 nodes are available: 1 Too many pods`.
+  * Cause: Node 1 (`t3.small`, max 11 Pods) filled up with system add-ons
+    before `cluster-autoscaler` could be scheduled (causing Helm timeout).
+  * Chicken-and-Egg Problem: Cluster Autoscaler is responsible for adding new
+    Worker Nodes when Pods are Pending, but because Cluster Autoscaler itself
+    was Pending, it could not request Node 2 from AWS!
+- Live Fix & Autoscaling Proof:
+  1. Temporarily scaled down `metrics-server` to 0 replicas to free slots:
+     `kubectl scale deployment metrics-server --replicas=0 -n kube-system`
+  2. `cluster-autoscaler` and `ebs-csi-controller` immediately started Running.
+  3. Re-ran `terraform apply --auto-approve` to reconcile Helm state cleanly.
+  4. Scaled `metrics-server` back up to 2 replicas -> went `Pending` -> live
+     Cluster Autoscaler detected unschedulable Pods and automatically launched
+     Node 2!
+  5. Once Node 2 became `Ready`, `metrics-server` scheduled and ran.
+- DaemonSet Auto-Expansion Verification:
+  * Adding Node 2 increased total Pods by 2 (`metrics-server`) + 5 extra Pods
+    automatically: `aws-node`, `ebs-csi-node`, `eks-node-monitoring-agent`,
+    `eks-pod-identity-agent`, and `kube-proxy` (all DaemonSets).
+  * Checked `ebs-csi-controller` via `kubectl describe pod` -> Controlled By
+    `ReplicaSet` (Deployment = 2 random hashes) vs `ebs-csi-node` (DaemonSet =
+    1 random hash).
+- Preventing Ordering Bugs with Terraform `depends_on`:
+  * Use `depends_on` inside add-on resource blocks so high-priority components
+    (IAM policies, Node Group, Cluster Autoscaler) are created FIRST before
+    secondary add-ons consume node Pod capacity.
+
+
+3. HANDS-ON STATEFULSET: MYSQL WITH GP3 STORAGE & HEADLESS SERVICE
+--------------------------------------------------------------------------------
+Step 1: Verify EBS CSI Driver
+  * Checked `ebs-csi-controller` & `ebs-csi-node` Pods are Running in
+    `kube-system` (required to dynamically attach EBS volumes to Pods).
+Step 2: Create `gp3` StorageClass
+  * Checked existing StorageClass (`kubectl get sc`) -> only default `gp2`.
+  * Applied `gp3-sc.yaml` using CSI provisioner `ebs.csi.aws.com` (GP3 is
+    faster, newer, and cheaper than GP2).
+Step 3: Create Headless Service (`mysql-headless.yaml`)
+  * `clusterIP: None`, port `3306`, selector `app: mysql`.
+  * Provides direct internal DNS discovery for StatefulSet Pods without a
+    single load-balanced ClusterIP.
+  * Note: Without specifying a namespace, resources deploy into `default`.
+Step 4: Deploy MySQL StatefulSet (`mysql-statefulset.yaml`)
+  * `kind: StatefulSet`, `metadata.name: pathnex-mysql`, `serviceName: mysql`,
+    `replicas: 3`, image `mysql:8.0`, containerPort `3306`, env
+    `MYSQL_ROOT_PASSWORD`, `volumeClaimTemplates` (`ReadWriteOnce`,
+    `storageClassName: gp3`).
+  * Observed strict ordered creation:
+    `pathnex-mysql-0` (Running) -> `pathnex-mysql-1` (Running) ->
+    `pathnex-mysql-2` (Running), each with its own dedicated PVC.
+  * Scaling down to 1 replica terminates highest ordinals first (`-2`, `-1`),
+    keeping `pathnex-mysql-0`.
+- AI Tool Caution (Versioning):
+  * AI generators often output outdated image versions (e.g., `mysql:8.0` from
+    2018 instead of newer LTS releases like `8.4.x` / `9.x`). Always verify
+    latest stable versions manually and follow N-1 for production.
+
+
+4. LABELS & SELECTORS
+--------------------------------------------------------------------------------
+- Label    : Key-value pair attached to Kubernetes objects (e.g., `app: mysql`)
+             giving the Pod/Node an identity.
+- Selector : Query used by Services, Deployments, and StatefulSets
+             (`selector.matchLabels`) to discover and bind to matching Pods.
+- How They Work Together:
+  * Service `selector: app=mysql` -> finds all Pods labeled `app=mysql`.
+  * StatefulSet `spec.selector.matchLabels` -> MUST exactly match
+    `spec.template.metadata.labels`.
+- Live Error Verification:
+  * Mismatching `selector.matchLabels` and `template.metadata.labels` fails
+    immediately with: `selector does not match template labels`.
+  * Note: StatefulSet selectors are immutable after creation.
+
+
+5. EXTERNAL TRAFFIC FLOW & INGRESS OVERVIEW
+--------------------------------------------------------------------------------
+Production Request Flow:
+  User
+   -> DNS (Resolves domain to external IP)
+   -> Cloud Load Balancer (AWS ALB / NLB)
+   -> Ingress Controller (e.g., NGINX Ingress or Service Mesh)
+   -> Ingress Resource Rules (Host / Path routing)
+   -> Kubernetes Service (ClusterIP)
+   -> Application Pods
+
+
+6. POD SCHEDULING: AFFINITY, ANTI-AFFINITY, TAINTS & TOLERATIONS
+--------------------------------------------------------------------------------
+A. Affinity & Anti-Affinity (Attracts or Repels Pods during scheduling)
+   - Node Affinity (`nodeAffinity`):
+     * Matches **Node labels** to place Pods on specific hardware/zones
+       (e.g., SSD disks, GPU nodes, specific AZ like `us-east-1a`).
+   - Pod Affinity (`podAffinity`):
+     * Matches **Pod labels** (via `topologyKey`, e.g., `kubernetes.io/hostname`)
+       to co-locate tightly communicating Pods (e.g., Frontend + Backend) on
+       the same node to minimize network **latency**.
+   - Pod Anti-Affinity (`podAntiAffinity`):
+     * Spreads Pods with matching labels across different nodes/zones (e.g.,
+       MySQL replicas) to guarantee **High Availability (HA)** if one node fails.
+   - Scheduling Rule Strength (2 Supported Modes in Practice):
+     1. `requiredDuringSchedulingIgnoredDuringExecution` (Hard / Mandatory):
+        - Pod MUST match the rule or stays `Pending`.
+        - Once scheduled, later label changes do NOT evict the running Pod.
+     2. `preferredDuringSchedulingIgnoredDuringExecution` (Soft / Best-effort):
+        - Scheduler prefers matching nodes, but schedules elsewhere if none
+          are available.
+     * Note: `RequiredDuringExecution` variants are not supported for Pod
+       affinity/anti-affinity API fields.
+
+B. Taints & Tolerations (Node-side Protection / VIP Gatekeeping)
+   - Why Needed: Affinity attracts a specific Pod to a dedicated node (e.g.,
+     256-CPU node), but does NOT stop other small Pods from landing there and
+     stealing resources.
+   - Taint (applied on **Nodes**): Repels all Pods unless they carry a matching
+     Toleration.
+   - Toleration (applied on **Pods**): Grants permission to schedule on a
+     matching tainted Node (allows placement, does not force it).
+   - Three Taint Effects:
+     1. `NoSchedule`       : Blocks NEW non-tolerating Pods; existing running
+                             Pods remain unaffected.
+     2. `PreferNoSchedule` : Soft block — avoids scheduling non-tolerating Pods
+                             unless no other node has capacity.
+     3. `NoExecute`        : Blocks NEW non-tolerating Pods AND immediately
+                             EVICTS existing running Pods that lack the
+                             toleration.
+
+
+7. COMMANDS REFERENCE
+--------------------------------------------------------------------------------
+# Terraform EKS Provisioning
+terraform init
+terraform plan
+terraform apply
+terraform apply --auto-approve
+
+# Connect & Switch Cluster Context
+kubectx
+aws eks update-kubeconfig --region ap-south-1 --name PathNex-Dec
+
+# Scale Deployments & Inspect Pods / Owners
+kubectl get nodes -w
+kubectl get pods -A
+kubectl describe pod <pod-name> -n kube-system
+kubectl scale deployment metrics-server --replicas=0 -n kube-system
+kubectl scale deployment metrics-server --replicas=2 -n kube-system
+kubectl get daemonset -A
+
+# StorageClass, Headless Service & StatefulSet
+kubectl get sc
+kubectl apply -f gp3-sc.yaml
+kubectl apply -f mysql-headless.yaml
+kubectl apply -f mysql-statefulset.yaml
+kubectl get svc -A
+kubectl get sts
+kubectl get pvc
+kubectl get pods --show-labels
+
+# Taints on Nodes
+kubectl taint nodes <node-name> key=value:NoSchedule
+kubectl taint nodes <node-name> key=value:PreferNoSchedule
+kubectl taint nodes <node-name> key=value:NoExecute
+
+
+8. COMPARISON TABLES
+--------------------------------------------------------------------------------
+[Scheduling Mechanisms Comparison]
+Mechanism          | Configured On | Matches / Target  | Primary Purpose
+-------------------|---------------|-------------------|---------------------------------------
+nodeSelector       | Pod YAML      | Node Labels       | Simple exact node matching
+Node Affinity      | Pod YAML      | Node Labels       | Flexible hard/soft hardware placement
+Pod Affinity       | Pod YAML      | Pod Labels        | Co-locate Pods for low latency
+Pod Anti-Affinity  | Pod YAML      | Pod Labels        | Spread replicas for High Availability
+Taint & Toleration | Node + Pod    | Taint Key/Effect  | Block unwanted Pods from dedicated nodes
+
+[Taint Effects Comparison]
+Effect             | New Non-Tolerating Pods | Existing Running Non-Tolerating Pods
+-------------------|-------------------------|-------------------------------------
+NoSchedule         | Blocked (Pending)       | Stay running (not evicted)
+PreferNoSchedule   | Avoided (best-effort)   | Stay running (not evicted)
+NoExecute          | Blocked (Pending)       | Evicted immediately
+
+[Key Service Ports Seen Live]
+Service            | Type            | Port(s)
+-------------------|-----------------|----------------------------
+mysql (Headless)   | ClusterIP: None | 3306/TCP
+coredns            | ClusterIP       | 53/UDP, 53/TCP, 9153/TCP
+metrics-server     | ClusterIP       | 443/TCP
+external-dns       | ClusterIP       | 443/TCP
+
+
+9. QUICK REVISION / INTERVIEW Q&A
+--------------------------------------------------------------------------------
+Q1. How does Terraform authenticate with AWS without putting secrets in `.tf` files?
+A1. The AWS provider automatically reads local credentials from
+    `~/.aws/credentials` (configured via `aws configure`) or IAM roles.
+
+Q2. What happens if Cluster Autoscaler itself is in `Pending` state due to a
+    full node, and how do you prevent it in Terraform?
+A2. Cluster Autoscaler cannot trigger a new node if it isn't running. In
+    Terraform, use `depends_on` so Cluster Autoscaler deploys before secondary
+    add-ons consume node Pod capacity.
+
+Q3. Why is a Headless Service (`clusterIP: None`) paired with a StatefulSet?
+A3. StatefulSet Pods need direct, stable network identities (e.g., `mysql-0`,
+    `mysql-1`) for peer discovery and persistent storage mapping rather than a
+    single randomized load-balanced ClusterIP.
+
+Q4. What is the difference between `requiredDuringSchedulingIgnoredDuringExecution`
+    and `preferredDuringSchedulingIgnoredDuringExecution`?
+A4. `required` is a strict mandatory rule (Pod stays Pending if unmet), whereas
+    `preferred` is best-effort (Pod schedules elsewhere if unmet). Both ignore
+    label changes after the Pod is already running.
+
+Q5. When should you use Taints & Tolerations instead of only Node Affinity?
+A5. Node Affinity attracts specific Pods to a node, but doesn't stop other Pods
+    from landing there. Tainting a dedicated node (e.g., GPU/high-CPU) repels
+    all non-tolerating Pods so only authorized Pods can use it.
+
+Q6. What is the difference between `NoSchedule` and `NoExecute` taint effects?
+A6. `NoSchedule` only blocks new non-tolerating Pods, while `NoExecute` blocks
+    new ones AND evicts existing running Pods that do not tolerate the taint.
+
+
+10. LEARNING OUTCOME
+--------------------------------------------------------------------------------
+Automated complete AWS EKS cluster creation via Terraform, diagnosed and fixed
+a real-time Cluster Autoscaler scheduling bottleneck, deployed a persistent
+MySQL StatefulSet backed by GP3 EBS storage and a Headless Service, verified
+Label/Selector matching rules, and mastered Kubernetes Affinity, Anti-Affinity,
+and Taints & Tolerations.
+================================================================================
