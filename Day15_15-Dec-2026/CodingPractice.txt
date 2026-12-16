@@ -1,0 +1,349 @@
+================================================================================
+PATHNEX DEVOPS TRAINING — DAY 15 (CONSOLIDATED RECALL & CODING PRACTICE NOTES)
+================================================================================
+Date       : 15-Dec-2026
+Day        : Day 15 (Full DevOps Consolidation & 45-Min Rapid Recall)
+Course     : PathNex – DevOps Training
+Repository : Dec2026_723_DO
+Topics     : Consolidated Revision of Linux & SSH (Days 02, 05), AWS Cloud
+             Architecture, IAM, VPC, Security, Storage & CI/CD (Days 08-10),
+             Docker & Containerization (Day 11), Kubernetes Architecture &
+             Manual AWS EKS Troubleshooting (Days 12-13), Terraform EKS IaC,
+             Cluster Autoscaler, StatefulSets & Scheduling (Day 14)
+================================================================================
+
+1. MODULE 1 — LINUX FUNDAMENTALS, SSH & SERVER ADMINISTRATION (DAYS 02 & 05)
+--------------------------------------------------------------------------------
+A. AWS EC2 Jump Server & SSH Access
+   - Launch Amazon Linux `t3.micro` with a reusable RSA `.pem` key pair.
+   - Restrict Security Group inbound SSH (Port 22) to `My IP`.
+   - Restrict key file permissions on Linux/macOS (`chmod 400 key.pem`) and
+     connect via Terminal / Windows CMD / PowerShell (`ssh -i key.pem ec2-user@<IP>`).
+   - Stopping and starting an EC2 instance assigns a NEW dynamic Public IP.
+
+B. OS, Kernel, UI vs CLI & Filesystem Navigation
+   - Layering: User -> UI / CLI -> Applications -> OS (Kernel) -> Hardware (0/1).
+   - Windows, Linux, and macOS all have BOTH UI and CLI ("black screen = CLI",
+     not automatically Linux).
+   - Path Separators & Escaping:
+     * `/`  : Nested directory ("inside", e.g., `cd offer/screen`).
+     * ` `  : Separates command arguments (`cd offer screenshot` -> Too many arguments).
+     * `\ ` : Escapes a space inside a single folder name (or use `"quotes"`).
+   - Linux vs Windows CMD: `pwd` vs `cd`/`echo %cd%`, `ls -l` vs `dir`, `mkdir` same.
+
+C. Filtering (`grep`), CLI Option Syntax, System Identity & Runlevels
+   - `grep` scans the ENTIRE output line (including usernames in `ls -la`):
+     * `-i` (ignore case), `-v` (exclude/invert), `-iv` (case-insensitive exclude),
+       `-e` (multiple patterns), `-E` / `egrep` (Extended Regex with `|`).
+   - Hyphen Rules:
+     * Single `-` : Reads each letter separately (`ls -lrth`, `grep -iv`).
+       Note: lowercase `-r` in `ls` = reverse sort; uppercase `-R` = recursive.
+     * Double `--`: Reads the full word (`--ignore-case`, `--invert-match`).
+   - System & Hostname:
+     * `uname -a` (`Linux` on servers vs `Darwin` on macOS), `whoami`, `exit`.
+     * `sudo hostnamectl set-hostname <name>` updates `/etc/hostname` permanently
+       (re-login to refresh prompt; update `/etc/hosts` for local resolution).
+   - Runlevels:
+     * `sudo init 0` : Shutdown / Power off (requires console Start + new IP).
+     * `sudo init 6` : Reboot / Restart.
+
+
+2. MODULE 2 — AWS CORE, NETWORKING, COMPUTE, SECURITY & CI/CD (DAYS 08-10)
+--------------------------------------------------------------------------------
+A. AWS IAM (Identity & Access Management)
+   - Power always lives inside the **Policy** (JSON), NOT the User, Group, or Role.
+   - 5 Core JSON Policy Keys: `Version`, `Statement`, `Effect` (`Allow`/`Deny`),
+     `Action`, `Resource` (ARN).
+   - Evaluation Rule: Explicit `Deny` ALWAYS overrides `Allow` (even Admin).
+   - ARN (Amazon Resource Name): Globally unique colon-separated resource path
+     (`arn:partition:service:region:account-id:resource`); `${aws:username}`
+     dynamically matches the logged-in user.
+   - Users (long-term credentials) vs Groups (shared policies) vs Roles
+     (temporary short-duration credentials, default 1 hr, for EC2/Lambda,
+     cross-account access, Web Identity/OIDC/SAML).
+   - AWS CLI: `aws configure` stores keys in `~/.aws/credentials`; verify with
+     `aws s3 ls`; deactivate & delete unused/demo keys immediately.
+
+B. AWS VPC Networking
+   - Public Subnet  : Reachable from internet; Route Table `0.0.0.0/0` -> **IGW**.
+   - Private Subnet : Isolated backend (DBs/apps); Route Table `0.0.0.0/0` -> **NAT Gateway**.
+   - NAT Gateway    : Always deployed inside a **Public Subnet** to give Private
+     Subnets **outbound-only** internet access (masks private IPs).
+   - Without Route Tables, traffic cannot flow (even if a Public IP is attached).
+   - Default AWS Quotas: **5 VPCs per Region**, **200 Subnets per VPC**
+     (adjustable). Separate VPCs require **VPC Peering** to communicate.
+
+C. Elasticity, Serverless & Batch/ETL
+   - Auto Scaling Group (ASG): Minimum, Desired, Maximum capacity; works with
+     ELB (Round Robin) across multiple AZs to scale out/in automatically.
+   - AWS Lambda (Serverless): Event-driven, stateless, cold start, default
+     timeout **3s**, max **15 min (900s)** per execution, 128 MB-10 GB RAM,
+     `/tmp` 512 MB-10 GB. Triggers: S3, CloudWatch, WAF, Alexa, API Gateway.
+   - AWS Batch: Managed batch processing with NO 15-min limit; uses Compute
+     Environments (EC2/Spot/Fargate/ECS/EKS), Job Queues, and Job Definitions.
+   - AWS Glue: Serverless **ETL** (Extract, Transform, Load) with Data Catalog
+     & Crawlers (Python/Scala; integrates with S3 & Redshift).
+
+D. Storage, PaaS, CDN, Migration & CI/CD
+   - Storage Hierarchy:
+     * **S3**  (Object, Global namespace, **Cheapest**): Media, backups, static web, data lakes.
+     * **EBS** (Block, Single-AZ, 1 EC2, Medium cost, Free Tier 8-30 GB): OS disks, DBs.
+     * **EFS** (Shared Linux File System, Multi-AZ Regional, **Most Expensive**): Shared files across multiple EC2s.
+   - Cloud Service Models: IaaS (EC2) vs PaaS (Elastic Beanstalk) vs SaaS (Gmail).
+   - Amazon CloudFront: Global **CDN** caching static/dynamic content at **Edge
+     Locations** for low latency + WAF/Shield protection.
+   - Snow Family Retirement: Snowmobile discontinued; Snowball Edge retired for
+     new customers -> use **AWS DataSync** (online), **AWS Data Transfer
+     Terminal** (offline), or **AWS Outposts** (hybrid/edge).
+   - AWS Security Suite:
+     * **Shield**     : DDoS protection (Standard Free; Advanced $3,000/mo).
+     * **WAF**        : Blocks SQLi (targets DB), XSS (targets user browsers),
+                        bots, and IP/Geo/Rate-based rules.
+     * **GuardDuty**  : ML threat detection & CloudWatch alerts (does NOT block).
+     * **Inspector**  : Scans EC2/containers/Lambda for **CVEs/CVSS** & open ports.
+     * **KMS**        : Centralized cryptographic encryption key management.
+   - AWS CI/CD & Tracing:
+     * CodeCommit (Git), CodeBuild (Build/Test -> Artifacts: JAR/WAR/ZIP/Image),
+       CodeDeploy (Deploy), CodePipeline (CI/CD), ECR (Docker Registry),
+       AWS X-Ray (distributed tracing & bottlenecks inside CloudWatch).
+   - Deployment Strategies:
+     * **Rolling**    : Gradual by number (1 by 1), low cost.
+     * **Blue-Green** : Two full environments (Blue=Old, Green=New) + instant
+                        DNS switch/rollback; **most expensive (2x infra)**.
+     * **Canary**     : Gradual traffic shift by percentage (5% -> 100%); lowest risk.
+
+
+3. MODULE 3 — DOCKER & CONTAINERIZATION (DAY 11)
+--------------------------------------------------------------------------------
+A. Containers vs Virtual Machines
+   - Containers share the **Host OS Kernel** (lightweight, boots in seconds,
+     process isolation); VMs run a full **Guest OS + separate kernel** via a
+     Hypervisor (Type 1: ESXi/Hyper-V; Type 2: VirtualBox/VMware Workstation).
+   - Container Runtime: **`containerd`** (replaced Docker/dockershim in K8s 1.24).
+   - OS Compatibility: **Windows containers CANNOT run on a Linux host** (other
+     3 combinations work).
+
+B. Dockerfile, Lifecycle, Networking, Volumes & Ports
+   - Workflow: `Dockerfile` (Git) -> `docker build` -> `Image` (Registry: Docker
+     Hub, ECR, Nexus, Harbor, JFrog) -> `docker run` -> `Container`.
+   - Instructions:
+     * `FROM` (`alpine` = smallest base), `WORKDIR`, `COPY`, `EXPOSE`.
+     * `RUN` (build time; ALL execute; cannot override at runtime).
+     * `CMD` (runtime default; ONLY LAST executes; easily overridden).
+     * `ENTRYPOINT` (runtime main executable; ONLY LAST executes; needs `--entrypoint`).
+   - 5 Docker Network Drivers: **`bridge` (default)**, `host`, `overlay`, `none`,
+     `macvlan`.
+   - Volumes: Persist & share data beyond ephemeral container lifecycles.
+   - IANA Port Ranges: Well-Known (`0-1023`), Registered (`1024-49151`),
+     Dynamic/Private (`49152-65535`). Port mapping `-p <HOST>:<CONTAINER>`.
+   - Disk Cleanup: `docker system prune` / `docker system prune -a`.
+
+
+4. MODULE 4 — KUBERNETES ARCHITECTURE & MANUAL AWS EKS (DAYS 12-13)
+--------------------------------------------------------------------------------
+A. Core Architecture, Versioning & Quorum
+   - Control Plane (AWS-managed in EKS): `kube-apiserver`, `etcd`,
+     `kube-scheduler`, `kube-controller-manager`. Always deployed in **ODD
+     numbers (1, 3, 5)** to maintain Quorum and prevent split-brain.
+   - Worker Nodes: `kubelet`, `kube-proxy`, `containerd`.
+   - EKS Support Lifecycle: Standard Support (14 months) vs Extended Support
+     (26 months, extra charges after month 14).
+   - Version Strategy: Dev = `N`, QA/Staging = `N-1`, Production = `N-2`.
+   - Essential Add-ons: Amazon VPC CNI (`aws-node`), CoreDNS, `kube-proxy`,
+     EKS Pod Identity Agent, Node Monitoring Agent, External DNS, Metrics
+     Server, Storage CSI Drivers (EBS/EFS/FSx).
+   - Namespaces: `default`, `kube-system`, `kube-public`, `kube-node-lease`,
+     `external-dns`. Flags: no flag (active ns), `-n <ns>`, `-A` (all).
+
+B. Managed Node Groups, Pod Capacity & Live Troubleshooting
+   - Provisioning Chain: Node Group -> ASG -> EC2 Worker Nodes -> EKS Cluster.
+   - Use `t3.small` (not `t3.micro`) with >=20 GB **GP3** EBS (faster & cheaper
+     than GP2).
+   - Max Pods Formula: `(Max ENIs * (IPv4 per ENI - 1)) + 2`
+     -> For `t3.small`: `3 * (4 - 1) + 2 = 11 Pods max`.
+   - Live Node/CNI Debugging Chain:
+     1. Node didn't join -> SSH into node -> `kubelet` dead -> `nodeadm-config`
+        failed (`UnauthorizedOperation`) -> fixed by adding `ec2:DescribeInstances`.
+     2. Node `NotReady` & `aws-node` `1/2` -> `kubectl describe` & `kubectl logs`
+        -> fixed by attaching `AmazonEKS_CNI_Policy` to Node IAM Role & restarting Pod.
+
+C. Workload Controllers & Clean Teardown
+   - **Deployment**  : Stateless apps via ReplicaSet (`app-<rsHash>-<podHash>`).
+   - **ReplicaSet**  : Maintains exact Pod replica count.
+   - **DaemonSet**   : Strictly 1 Pod per Worker Node (`app-<hash>`).
+   - **StatefulSet** : Stateful apps (`app-0`, `app-1`, `app-2`), ordered
+                       scale-up (`0->N`), reverse scale-down (`N->0`).
+   - **Job/CronJob** : Finite/scheduled batch tasks.
+   - **Services**    : ClusterIP, NodePort, LoadBalancer, ExternalName, Headless.
+   - Teardown Order  : **Delete Node Groups FIRST -> then EKS Cluster** -> verify
+                       in CloudTrail (`DeleteNodegroup` -> `DeleteAutoScalingGroup`
+                       -> `TerminateInstances` -> `DeleteNetworkInterface` ->
+                       `DeleteCluster`).
+
+
+5. MODULE 5 — TERRAFORM EKS IaC, STATEFULSETS & SCHEDULING (DAY 14)
+--------------------------------------------------------------------------------
+A. Terraform EKS Automation & Cluster Autoscaler
+   - Provisioned 24 EKS resources automatically via `eks-tf` (`terraform init`,
+     `terraform plan`, `terraform apply`) in ~11-12 minutes.
+   - Auth & Safety: Reads `~/.aws/credentials` (`.pem` is only for worker SSH);
+     use variables instead of hardcoded names; watch for stale `AWS_REGION`
+     shell variables; use **`depends_on`** so Cluster Autoscaler deploys before
+     secondary add-ons fill Node 1.
+   - Live `Too many pods` Fix: Scaled `metrics-server` to 0 -> freed slots for
+     `cluster-autoscaler` & `ebs-csi-controller` -> ran `terraform apply
+     --auto-approve` -> scaled `metrics-server` to 2 -> Cluster Autoscaler
+     automatically launched Node 2 (triggering 5 DaemonSet Pods automatically).
+
+B. MySQL StatefulSet with GP3 StorageClass & Headless Service
+   - Verified `ebs-csi-controller` & `ebs-csi-node` Running.
+   - Created `gp3` StorageClass (`ebs.csi.aws.com`), Headless Service
+     (`clusterIP: None`, port `3306`, selector `app: mysql`), and 3-replica
+     `StatefulSet` (`pathnex-mysql-0/1/2` with `volumeClaimTemplates`, `ReadWriteOnce`).
+   - Always verify latest stable/LTS image versions (don't blindly trust AI
+     defaults like outdated `mysql:8.0`).
+
+C. Labels/Selectors, Ingress Traffic Flow & Advanced Scheduling
+   - Labels (`app: mysql`) & Selectors (`matchLabels`) must match exactly or
+     apply fails (`selector does not match template labels`; StatefulSet
+     selectors are immutable).
+   - Production Traffic Flow:
+     `User -> DNS -> Cloud LB (ALB/NLB) -> Ingress Controller (NGINX/Mesh) -> Ingress Rules -> Service (ClusterIP) -> Pods`
+   - Affinity & Anti-Affinity (Pod YAML):
+     * `nodeAffinity`    : Matches Node labels (GPU, SSD, AZ).
+     * `podAffinity`     : Co-locates Pods on same node/zone (low **latency**).
+     * `podAntiAffinity` : Spreads Pods across nodes/zones (**High Availability**).
+     * Modes: `requiredDuringSchedulingIgnoredDuringExecution` (Hard) vs
+       `preferredDuringSchedulingIgnoredDuringExecution` (Soft).
+   - Taints (on Nodes) & Tolerations (on Pods):
+     * Repels unwanted Pods from dedicated nodes; 3 effects:
+       1. `NoSchedule`       : Blocks new Pods; existing stay running.
+       2. `PreferNoSchedule` : Soft block (best-effort).
+       3. `NoExecute`        : Blocks new Pods AND immediately evicts existing Pods.
+
+
+6. CONSOLIDATED COMMANDS REFERENCE (DAYS 02–14)
+--------------------------------------------------------------------------------
+# Linux & SSH
+chmod 400 pathnext.pem && ssh -i pathnext.pem ec2-user@<PUBLIC-IP>
+ls -lrth | grep -iv -e pattern1 -e pattern2
+uname -a && whoami && hostname
+sudo hostnamectl set-hostname <new-name>
+sudo init 6   # Reboot    |    sudo init 0   # Shutdown
+
+# AWS CLI & Terraform
+aws configure && aws s3 ls
+terraform init && terraform plan && terraform apply --auto-approve
+terraform destroy
+
+# Docker (EC2 Amazon Linux)
+sudo dnf install -y docker && sudo systemctl enable --now docker
+sudo usermod -aG docker ec2-user
+docker build -t <image> -f <dockerfile> .
+docker run -d --name <cname> -p <host-port>:<container-port> <image>
+docker ps -a && docker images && docker exec -it <cname> /bin/sh
+docker network ls && docker system prune -a
+
+# Kubernetes & AWS EKS
+aws eks update-kubeconfig --region ap-south-1 --name PathNex-Dec
+kubectx && kubens kube-system
+kubectl get nodes -w && kubectl get pods -A -o wide
+kubectl describe pod <pod> -n kube-system
+kubectl logs -n kube-system <pod> -c <container> --tail=50
+kubectl scale deployment metrics-server --replicas=0 -n kube-system
+kubectl get sc,svc,sts,pvc,daemonset -A
+kubectl apply -f gp3-sc.yaml -f mysql-headless.yaml -f mysql-statefulset.yaml
+kubectl taint nodes <node-name> key=value:NoSchedule
+
+
+7. MASTER COMPARISON TABLES
+--------------------------------------------------------------------------------
+[AWS Storage: EBS vs EFS vs S3]
+Service | Type   | Scope            | Cost       | Primary Use Case
+--------|--------|------------------|------------|------------------------------
+S3      | Object | Global namespace | Cheapest   | Backups, media, static web
+EBS     | Block  | Single AZ (1 EC2)| Medium     | OS root disk, Databases
+EFS     | File   | Regional Multi-AZ| Highest    | Shared files across EC2s
+
+[Dockerfile: RUN vs CMD vs ENTRYPOINT]
+Directive  | Runs At     | Overridable at `docker run`? | Multiple Entries
+-----------|-------------|------------------------------|------------------
+RUN        | Build time  | No                           | ALL execute
+CMD        | Runtime     | Yes (easily)                 | Only LAST runs
+ENTRYPOINT | Runtime     | Harder (`--entrypoint`)      | Only LAST runs
+
+[K8s Controllers & Pod Naming]
+Controller  | Pod Naming Pattern       | Placement / Scaling Rule
+------------|--------------------------|---------------------------------
+Deployment  | app-<rsHash>-<podHash>   | Stateless replicas via RS
+DaemonSet   | app-<singleHash>         | Strictly 1 Pod per Worker Node
+StatefulSet | app-0, app-1, app-2      | Ordered up (0->N), down (N->0)
+
+[K8s Scheduling: Affinity vs Taints]
+Mechanism          | Configured On | Purpose
+-------------------|---------------|------------------------------------------
+Node Affinity      | Pod YAML      | Attract Pod to specific Node labels
+Pod Affinity       | Pod YAML      | Co-locate Pods for low latency
+Pod Anti-Affinity  | Pod YAML      | Spread replicas across nodes for HA
+Taint & Toleration | Node + Pod    | Block unwanted Pods from dedicated nodes
+
+
+8. 45-MINUTE RAPID RECALL CHECKLIST (TIMED WALKTHROUGH)
+--------------------------------------------------------------------------------
+- Min 00-08 (8 mins)  : Linux & SSH — `grep -iv/-e/-E`, `-` vs `--`, `uname -a`,
+                        `hostnamectl`, `/etc/hosts`, `init 0` vs `init 6`.
+- Min 08-18 (10 mins) : AWS Core — IAM 5 JSON keys & Deny > Allow, VPC IGW vs
+                        NAT Gateway, Lambda 15-min limit, Shield/WAF/GuardDuty/
+                        Inspector/KMS, EBS/EFS/S3, Rolling/Blue-Green/Canary.
+- Min 18-26 (8 mins)  : Docker — VM vs Container (`containerd`), Windows-on-Linux
+                        rule, `RUN`/`CMD`/`ENTRYPOINT`, 5 networks (`bridge`),
+                        Volumes, Port ranges, `docker build/run/exec/prune`.
+- Min 26-35 (9 mins)  : EKS Manual & Controllers — Control Plane Quorum, N-2,
+                        Max Pods (`t3.small`=11), `nodeadm`/`ec2:DescribeInstances`
+                        & `AmazonEKS_CNI_Policy` fixes, Deployment/DaemonSet/
+                        StatefulSet, teardown order & CloudTrail.
+- Min 35-45 (10 mins) : Terraform EKS & Scheduling — `init/plan/apply`,
+                        `depends_on`, Cluster Autoscaler `Too many pods` fix,
+                        `gp3` StorageClass + Headless Service + MySQL StatefulSet,
+                        Ingress flow, Affinity/Anti-Affinity & Taints/Tolerations.
+
+
+9. TOP RAPID-FIRE INTERVIEW Q&A (DAYS 02–14)
+--------------------------------------------------------------------------------
+Q1. Explicit Allow vs Explicit Deny in AWS IAM?
+A1. Explicit Deny ALWAYS overrides Allow, even with AdministratorAccess.
+
+Q2. Where does a NAT Gateway live and who does it serve?
+A2. Deployed in a Public Subnet to provide outbound-only internet access for
+    Private Subnet resources.
+
+Q3. SQL Injection vs Cross-Site Scripting (XSS) — and which AWS service blocks them?
+A3. SQLi targets the backend database; XSS targets website users' browsers.
+    AWS WAF filters both (AWS Shield protects against DDoS).
+
+Q4. VM vs Container, and what runtime replaced Docker in Kubernetes 1.24?
+A4. VMs run full Guest OS + separate kernels via a Hypervisor; Containers share
+    the Host OS kernel. `containerd` replaced Docker (`dockershim`) in K8s 1.24.
+
+Q5. How do you debug an EKS worker node that fails to join or stays `NotReady`?
+A5. SSH in -> check `kubelet` & `nodeadm-config` logs -> verify Node IAM Role
+    (`ec2:DescribeInstances` & `AmazonEKS_CNI_Policy`) -> check `aws-node` Pod
+    via `kubectl describe` and `kubectl logs`.
+
+Q6. How do you prevent Cluster Autoscaler from staying `Pending` on a full node?
+A6. Use Terraform `depends_on` so Cluster Autoscaler schedules before secondary
+    add-ons exhaust the node's Max Pods limit (`t3.small` = 11 Pods).
+
+Q7. `NoSchedule` vs `NoExecute` taint effects?
+A7. `NoSchedule` only blocks new non-tolerating Pods; `NoExecute` blocks new
+    Pods AND immediately evicts existing running non-tolerating Pods.
+
+
+10. DAY 15 LEARNING OUTCOME
+--------------------------------------------------------------------------------
+Consolidated and actively recalled 14 days of end-to-end PathNex DevOps
+training—connecting Linux administration, AWS cloud architecture/security/CI-CD,
+Docker containerization, manual & Terraform-automated AWS EKS, real-world IAM/
+CNI/Autoscaler troubleshooting, persistent MySQL StatefulSets, and Kubernetes
+Pod scheduling—into a unified interview-ready mental model.
+================================================================================

@@ -1,0 +1,62 @@
+================================================================================
+PATHNEX DEVOPS TRAINING — DAY 15 (REVISION & STUDY TIMINGS LOG)
+================================================================================
+Date       : 15-Dec-2026
+Day        : Day 15 (Consolidated Full Recall & Class)
+Course     : PathNex – DevOps Training
+Repository : Dec2026_723_DO
+================================================================================
+
+1. ACTUAL RECORDED ACTIVITIES
+--------------------------------------------------------------------------------
+A. Consolidated Full Recall Session (Confirmed Actual)
+   - Active Recall of All Previous DevOps Topics (Linux & SSH,
+     AWS Core/IAM/VPC/Security/Storage/CI-CD, Docker, Day 12
+     Kubernetes Fundamentals, Day 13 Manual EKS & Workload
+     Controllers, Day 14 Terraform EKS, Cluster Autoscaler,
+     MySQL StatefulSet, Labels/Selectors, Affinity & Taints)   : 0 hrs 45 mins
+
+B. Day 15 Class Activity (Update Actual Duration After Class)
+   - Day 15 Class / Session                                    : [Pending — update actual duration]
+
+2. ACTUAL TIME TOTALS (CONFIRMED SO FAR)
+--------------------------------------------------------------------------------
+- Confirmed Recall Total                 : 0 hrs 45 mins
+- Day 15 Class Total                     : [Update after class]
+--------------------------------------------------------------------------------
+- CONFIRMED ACTUAL TOTAL SO FAR          : 0 hrs 45 mins
+================================================================================
+
+3. SUGGESTED ADDITIONAL REVISION SCHEDULE (NOT ACTUAL — OPTIONAL)
+--------------------------------------------------------------------------------
+Note: The slots below are SUGGESTED (not completed) based on pending Day 14
+action items and upcoming Day 15 topics. Replace with actual timings if done.
+
+- Suggested Block 1 (45 mins — Suggested): Clone `eks-tf`, inspect `.tf` files,
+  and run `terraform init/plan/apply` + clean `terraform destroy` in AWS lab.
+- Suggested Block 2 (35 mins — Suggested): Write & apply `gp3` StorageClass,
+  Headless Service, and 3-replica MySQL StatefulSet YAML; verify scale-up/down.
+- Suggested Block 3 (30 mins — Suggested): Practise `nodeAffinity`,
+  `podAntiAffinity`, and `kubectl taint` (`NoSchedule` vs `NoExecute`).
+- Suggested Block 4 (20 mins — Suggested): Prepare for Probes (Liveness,
+  Readiness, Startup) and NGINX Ingress / Service Mesh hands-on.
+  (Suggested Optional Total: 2 hrs 10 mins)
+
+4. KEY LEARNING OUTCOMES
+--------------------------------------------------------------------------------
+- Completed a focused 45-minute full-stack DevOps recall spanning Days 02–14
+  (Linux, AWS, Docker, Kubernetes, EKS, Terraform IaC, StatefulSets, Scheduling).
+- Reinforced high-frequency interview contrasts (IAM Allow/Deny, IGW/NAT,
+  EBS/EFS/S3, VM/Container, RUN/CMD/ENTRYPOINT, Deployment/DaemonSet/StatefulSet,
+  Affinity/Anti-Affinity, NoSchedule/PreferNoSchedule/NoExecute).
+
+5. TOMORROW'S REVISION TASKS
+--------------------------------------------------------------------------------
+[ ] Update Day 15 class notes and actual class duration once today's session
+    concludes.
+[ ] Complete hands-on Terraform `eks-tf` deploy + `terraform destroy` check.
+[ ] Practise writing Kubernetes YAML from memory (StatefulSet, Headless Service,
+    StorageClass, Affinity, and Taints/Tolerations).
+[ ] Revise Day 15 live session topics (Probes: Liveness/Readiness/Startup &
+    NGINX Ingress / Service Mesh) and push `Day15_15-Dec-2026` to GitHub.
+================================================================================
