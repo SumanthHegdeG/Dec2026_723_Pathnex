@@ -1,0 +1,59 @@
+================================================================================
+PATHNEX DEVOPS TRAINING — DAY 14 (REVISION & STUDY TIMINGS LOG)
+================================================================================
+Date       : 14-Dec-2026
+Day        : Day 14 (Kubernetes — Class 3)
+Repository : Dec2026_723_DO
+================================================================================
+
+1. ACTIVITY BREAKDOWN
+--------------------------------------------------------------------------------
+A. Previous Topics Recap & Consolidation Sessions
+   - Revision & Practice of Previous DevOps Topics (Git, Linux,
+     AWS, Docker, Day 12 Kubernetes Architecture/Services &
+     Day 13 Manual EKS Setup, IAM/CNI Troubleshooting &
+     Workload Controllers)                                     : 8 hrs 00 mins
+
+B. Day 14 Live Training & Hands-on Activities
+   - Day 14 Live Session (Terraform EKS IaC, Cluster Autoscaler,
+     GP3 StorageClass, Headless Service, MySQL StatefulSet,
+     Labels/Selectors, Affinity/Anti-Affinity, Taints &
+     Tolerations)                                              : 2 hrs 10 mins
+   - Day 14 Coding Practice Notes, YAML/Terraform Reference &
+     Interview Q&A Documentation                               : 1 hr  20 mins
+   - Day 14 Speech Preparation & Concept Quick Revision        : 0 hrs 30 mins
+
+2. TIME TOTALS
+--------------------------------------------------------------------------------
+- Previous Topics Recap & Revision Total : 8 hrs 00 mins
+- Day 14 Activities Total                : 4 hrs 00 mins
+--------------------------------------------------------------------------------
+- GRAND TOTAL STUDY HOURS                : 12 hrs 00 mins
+================================================================================
+
+3. KEY OUTCOMES ACHIEVED
+--------------------------------------------------------------------------------
+- Consolidated 8 hours of prior DevOps and Kubernetes fundamentals to reinforce
+  retention ahead of advanced K8s and Terraform labs.
+- Provisioned a 24-resource AWS EKS cluster automatically with Terraform and
+  learned `depends_on`, variable reuse, and region safety checks.
+- Debugged a live Cluster Autoscaler Pod-capacity bottleneck and watched
+  automatic Worker Node scaling + DaemonSet expansion in action.
+- Deployed a persistent MySQL StatefulSet using EBS CSI (`gp3` StorageClass)
+  and a Headless Service (`clusterIP: None`).
+- Mastered Labels & Selectors, external Ingress traffic flow, Node/Pod Affinity
+  & Anti-Affinity, and Taints & Tolerations (`NoSchedule`, `PreferNoSchedule`,
+  `NoExecute`).
+
+4. NEXT TASKS / ACTION ITEMS
+--------------------------------------------------------------------------------
+[ ] Clone `eks-tf`, review all `.tf` files, and test `terraform init/plan/apply`
+    + `terraform destroy` cleanly in AWS lab account.
+[ ] Practice writing and applying YAML for `gp3` StorageClass, Headless Service,
+    and a 3-replica StatefulSet; test scale-up/scale-down ordering.
+[ ] Practice applying `nodeAffinity`, `podAntiAffinity`, and Node Taints
+    (`NoSchedule` vs `NoExecute`) on a test Pod.
+[ ] Prepare for Day 15: Probes (Liveness/Readiness/Startup) and NGINX Ingress /
+    Service Mesh hands-on.
+[ ] Push `Day14_14-Dec-2026` files to GitHub repository `Dec2026_723_DO`.
+================================================================================
