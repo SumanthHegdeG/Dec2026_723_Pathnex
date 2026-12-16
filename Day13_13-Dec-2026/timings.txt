@@ -1,0 +1,54 @@
+================================================================================
+PATHNEX DEVOPS TRAINING — DAY 13 (REVISION & STUDY TIMINGS LOG)
+================================================================================
+Date       : 13-Dec-2026
+Day        : Day 13
+Repository : Dec2026_723_DO
+================================================================================
+
+1. ACTIVITY BREAKDOWN
+--------------------------------------------------------------------------------
+A. Previous Day's Recap & Consolidation Sessions
+   - Previous Day's Recap Sessions (Day 12 Kubernetes Architecture,
+     Control Plane, Worker Nodes, Pods, Namespaces, Services & Prior
+     DevOps Topics Full Revision)                             : 8 hrs 00 mins
+
+B. Day 13 Live Training & Hands-on Activities
+   - Day 13 Live Session (AWS EKS Manual Setup, Add-ons,
+     Node Groups, Live IAM/CNI Troubleshooting, Workload
+     Controllers & Safe Teardown)                             : 2 hrs 00 mins
+   - Day 13 Coding Practice Notes, Command Reference &
+     Troubleshooting Workflow Documentation                   : 1 hr  30 mins
+   - Day 13 Speech Summary & Concept Quick Revision           : 0 hrs 30 mins
+
+2. TIME TOTALS
+--------------------------------------------------------------------------------
+- Previous Day's Recap Sessions Total : 8 hrs 00 mins
+- Day 13 Activities Total             : 4 hrs 00 mins
+--------------------------------------------------------------------------------
+- GRAND TOTAL TIME INVESTED           : 12 hrs 00 mins
+================================================================================
+
+3. KEY OUTCOMES ACHIEVED
+--------------------------------------------------------------------------------
+- Completed 8 hours of structured recap on previous sessions (Kubernetes core
+  architecture, Services, and earlier DevOps fundamentals).
+- Learned full AWS EKS manual setup (version strategy N/N-1/N-2, Standard vs
+  Extended Support, Control Plane Quorum, essential add-ons, and cost controls).
+- Practiced real-time debugging of Node bootstrap (`nodeadm`, `kubelet`) and
+  VPC CNI (`aws-node`, `AmazonEKS_CNI_Policy`) IAM issues.
+- Understood live behavior of Deployments, ReplicaSets, DaemonSets,
+  StatefulSets, Jobs, and Ingress.
+- Learned the mandatory EKS teardown order (Node Group -> ASG/EC2 -> Cluster)
+  and CloudTrail verification.
+
+4. NEXT TASKS / ACTION ITEMS
+--------------------------------------------------------------------------------
+[ ] Perform one clean end-to-end manual EKS build + Node Group + teardown on AWS
+    Free Tier and verify zero stray resources remain.
+[ ] Practice `kubectl` namespace flags (`-n`, `-A`), `kubens`, and scaling
+    Deployments/DaemonSets.
+[ ] Prepare for Day 14: Automating EKS creation with Terraform & hands-on
+    StatefulSet lab.
+[ ] Push `Day13_13-Dec-2026` files to GitHub repository `Dec2026_723_DO`.
+================================================================================

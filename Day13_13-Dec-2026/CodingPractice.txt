@@ -1,0 +1,378 @@
+================================================================================
+PATHNEX DEVOPS TRAINING — DAY 13 (CODING PRACTICE & TECHNICAL NOTES)
+================================================================================
+Date       : 13-Dec-2026
+Day        : Day 13
+Repository : Dec2026_723_DO
+Topics     : AWS EKS Manual Setup, Add-ons & Versioning, CLI Connection &
+             Namespaces (kubens), Managed Node Groups & ASG, Live Node & CNI
+             IAM Troubleshooting, Kubernetes Workload Controllers (Deployment,
+             ReplicaSet, DaemonSet, StatefulSet, Job, Ingress), Clean Teardown
+             & CloudTrail Verification
+================================================================================
+
+1. AWS EKS CLUSTER CREATION (MANUAL SETUP)
+--------------------------------------------------------------------------------
+- Purpose: Performed manually once to understand every underlying AWS component
+  before automating EKS provisioning with Terraform from the next session.
+- Cluster IAM Role & Access:
+  * Assigned an existing EKS IAM Role with required cluster permissions.
+  * Enabled Cluster Administrator access for the IAM principal.
+  * Authentication mode uses EKS Access Entries (API) rather than legacy
+    ConfigMap-only management.
+- Kubernetes Version & Support Lifecycle:
+  * Standard Support: 14 months (auto-upgrades at end of window if unpatched).
+  * Extended Support: Up to 26 months, but incurs higher AWS charges after
+    month 14. Best practice is to stay on Standard Support and upgrade in time.
+  * Production Version Strategy (N / N-1 / N-2):
+    - Dev Environment        : Latest version (N)      e.g., 1.38
+    - QA / Staging           : One version behind (N-1) e.g., 1.37
+    - Production             : Two versions behind (N-2) e.g., 1.36 / 1.35
+    - Reason: Newer releases have limited early testing; older stable versions
+      are battle-tested across millions of real workloads.
+- Control Plane Management & Quorum:
+  * AWS fully manages the Control Plane (API Server, Scheduler, Controller
+    Manager, etcd) — users do not directly provision or scale master nodes.
+  * Control Plane configuration options exist for API server TTL/limits and
+    Scheduler scoring strategies (CPU/memory balancing).
+  * Why Control Plane nodes are always ODD in number (1, 3, 5 — typically 3):
+    To maintain Quorum (majority consensus) and avoid split-brain conflicts
+    when making cluster decisions.
+- Resource Tagging Best Practices:
+  * Always attach standardized tags for ownership, billing, and filtering:
+    - Team        (e.g., devops)
+    - Product     (e.g., payment / banking)
+    - Environment (e.g., prod / dev / us-east-1)
+    - Owner       (e.g., platform-team)
+    - Project     (e.g., banking)
+    - Priority / Severity (e.g., P1 / P2 / P3)
+- Deletion Protection:
+  * Prevents accidental cluster deletion; must be explicitly turned off before
+    a cluster can be deleted.
+- Networking & Cost Control (Practice Environment):
+  * Configured VPC Subnets, IPv4, and Public + Private cluster endpoint access.
+  * Keep paid observability features OFF during practice to avoid surprise bills:
+    - Managed Prometheus / Grafana scrapers
+    - Container/Network Monitoring
+    - Control Plane Audit / Authenticator / Controller Manager CloudWatch logs
+- Essential EKS Add-ons:
+  * Amazon VPC CNI          : Container Network Interface assigning VPC IPs to
+                              Pods (alternatives: Calico, Flannel, Cilium).
+  * CoreDNS                 : Internal cluster DNS (service name <-> IP mapping).
+  * kube-proxy              : Manages network routing rules on nodes.
+  * EKS Pod Identity Agent  : Grants AWS IAM permissions to Pods via Service
+                              Accounts.
+  * Node Monitoring Agent   : Collects and reports node-level health metrics.
+  * External DNS            : Syncs Kubernetes services/ingresses with external
+                              DNS providers (creates `external-dns` namespace).
+  * Metrics Server          : Collects cluster-wide CPU/memory usage for
+                              autoscaling (HPA).
+  * Storage CSI Drivers     : EBS CSI, EFS CSI, EC2 Local Instance Store CSI,
+                              FSx CSI (used when persistent storage is needed).
+  * Note: Every add-on has its own version tied to the Kubernetes cluster
+    version; upgrade add-ons alongside cluster upgrades.
+- Provisioning Time & Built-in Visibility:
+  * Cluster creation takes ~8-10 minutes (cluster upgrades take similar time).
+  * AWS automatically spins up backend Control Plane VMs and installs add-ons.
+  * Basic CloudWatch metric graphs are available automatically on EKS/EC2.
+
+
+2. CONNECTING LOCAL CLI TO EKS & WORKING WITH NAMESPACES
+--------------------------------------------------------------------------------
+- Connecting kubectl to AWS EKS:
+  * Uses local AWS CLI credentials (`~/.aws/credentials`) to write a new
+    cluster context into `~/.kube/config`.
+  * Command:
+    aws eks update-kubeconfig --name <cluster-name>
+- Productivity Aliases:
+  * k   -> kubectl
+  * kgp -> kubectl get pods
+- Namespace Scoping Behavior:
+  * Running `kubectl get pods` with NO flags queries only the currently active
+    namespace (initially `default`), just like counting chairs only in the room
+    you are standing in.
+  * `-n <namespace>` queries a specific namespace (e.g., `-n kube-system`).
+  * `-A` (capital A) queries ALL namespaces across the entire cluster.
+- Default & Add-on Namespaces:
+  1. default         : Default namespace when none is specified.
+  2. kube-system     : Core cluster & add-on components (CoreDNS, kube-proxy,
+                       aws-node, metrics-server).
+  3. kube-public     : Publicly readable cluster info.
+  4. kube-node-lease : Node heartbeat/lease objects.
+  5. external-dns    : Created automatically by the External DNS add-on.
+- Switching Active Namespace:
+  * Native kubectl command (long):
+    kubectl config set-context --current --namespace=<namespace>
+  * Wrapper tool (`kubens` — installed separately):
+    kubens              (lists namespaces and highlights active namespace)
+    kubens <namespace>  (switches active namespace cleanly)
+- Why Initial Pods Stay in `Pending` State:
+  * Before a Node Group is created, the Control Plane has zero Worker Nodes
+    available to schedule Pods, so add-on Pods remain `Pending`.
+
+
+3. MANAGED NODE GROUPS, AUTO SCALING GROUPS, EC2 & POD CAPACITY
+--------------------------------------------------------------------------------
+- Provisioning Chain:
+  EKS Node Group -> creates Auto Scaling Group (ASG) -> launches EC2 Worker
+  Instances -> registers EC2 nodes with EKS Control Plane.
+- Node Group Configuration Highlights:
+  * AMI Type       : Amazon Linux / EKS-optimized AMI.
+  * Capacity Type  : Spot (cost-saving for practice) vs On-Demand (production).
+  * Instance Type  : `t3.small` (avoid `t3.micro` as it fails/lacks capacity).
+  * Storage Volume : Minimum 20 GB EBS volume required for node config.
+    - GP3 vs GP2   : GP3 is the newer generation — faster, better baseline
+                     performance, improved security/features, and cheaper than
+                     older GP2 volumes.
+  * Scaling Config : Desired = 1, Min = 1, Max = 2 (Desired cannot be < Min).
+  * Node Auto Repair: Automatically replaces unhealthy nodes.
+  * Remote Access  : Attach an SSH key pair + Security Group so you can SSH
+                     into worker EC2 instances for live debugging.
+- Understanding Max Pods per EC2 Instance (`t3.small`):
+  * AWS reserves 5 IPs per VPC Subnet (NOT per EC2 instance).
+  * EC2 Pod limits depend on Max ENIs and IPv4 addresses per ENI:
+    Formula: Max Pods = (Max ENIs * (IPv4 per ENI - 1)) + 2
+    For `t3.small`: Max ENIs = 3, IPv4 per ENI = 4
+    => 3 * (4 - 1) + 2 = 11 Pods max.
+  * If more Pods are scheduled than available IPs/capacity on the node, extra
+    Pods stay in `Pending` state.
+
+
+4. LIVE EKS NODE & CNI TROUBLESHOOTING WORKFLOW
+--------------------------------------------------------------------------------
+Scenario: EC2 instance launched via ASG, but `kubectl get nodes` showed no
+worker nodes (and later showed `NotReady` with `aws-node` stuck at `1/2`).
+
+[Phase A: Node Not Joining Cluster]
+1. Verify ASG Activity & EC2 status -> EC2 was running, but not registered.
+2. Open SSH (Port 22 from My IP) in the Node Remote Access Security Group and
+   SSH into the EC2 worker instance.
+3. Verify Cluster Access Mode & Access Entries via AWS CLI:
+   aws eks describe-cluster --name <cluster> --query "cluster.accessConfig"
+4. Check `kubelet` inside the EC2 node -> found `inactive (dead)`.
+   (Since `kubelet` talks to `kube-apiserver`, an inactive kubelet means the
+   node cannot register with the cluster.)
+5. Check bootstrap service `nodeadm-config.service` status and logs -> FAILED.
+6. Root Cause #1:
+   API Error `UnauthorizedOperation`: Node IAM Role was missing
+   `ec2:DescribeInstances` permission, so `nodeadm` could not fetch instance
+   metadata or generate kubelet configuration.
+7. Fix #1:
+   - Opened the Node IAM Role in AWS IAM.
+   - Created an inline policy granting `ec2:DescribeInstances`.
+   - Restarted `nodeadm-config.service` (ran once and exited cleanly).
+   - Verified kubelet config file was generated.
+   - Started and enabled kubelet (`sudo systemctl enable --now kubelet`).
+   - Result: Node appeared in `kubectl get nodes`, but with status `NotReady`.
+
+[Phase B: Node Stuck in `NotReady` & `aws-node` Stuck at `1/2 Running`]
+1. Checked Pod status (`kubectl get pods -A`):
+   - `aws-node` DaemonSet Pod showed `1/2 Running` (meaning 2 containers in the
+     Pod, only 1 ready).
+2. Inspected events (`kubectl describe pod <aws-node-pod> -n kube-system`):
+   - Readiness probe failed; unable to connect to IPAM service.
+3. Inspected container logs (`kubectl logs -n kube-system <pod> -c aws-node`):
+   - Found `UnauthorizedOperation` / missing IAM permissions for EC2/ENI ops.
+4. Root Cause #2:
+   Node IAM Role was missing the AWS managed policy `AmazonEKS_CNI_Policy`.
+5. Fix #2:
+   - Attached `AmazonEKS_CNI_Policy` to the Node IAM Role.
+   - Deleted/restarted the `aws-node` Pod so it re-initialized cleanly.
+   - Result: `aws-node` became `2/2 Running`, Node status changed to `Ready`,
+     and all pending system Pods transitioned to `Running`.
+
+* Best Practice for AI-Assisted Debugging:
+  - Always read exact logs/events, paste sanitized error output (NEVER paste
+    credentials, secrets, or sensitive company data), apply the root-cause fix,
+    and verify live state.
+
+
+5. KUBERNETES WORKLOAD CONTROLLERS
+--------------------------------------------------------------------------------
+A. Deployment
+   - Manages stateless application Pods and their full lifecycle.
+   - Hierarchy: Deployment -> creates ReplicaSet -> creates Pods.
+   - Pod Naming Pattern: `<app>-<replicaset-hash>-<pod-hash>` (2 random hashes).
+   - Core Capabilities:
+     * Self-healing: Deleting a Pod or even its ReplicaSet triggers automatic
+       recreation (managed by Controller Manager) to match desired replicas.
+     * Scaling: Increase or decrease Pod replicas on demand.
+     * Rolling Updates: Zero-downtime updates to new versions.
+     * Rollbacks: Revert cleanly to a previous revision if an update fails.
+   - Permanent Deletion: Deleting the Deployment deletes its ReplicaSet and
+     all managed Pods permanently.
+
+B. ReplicaSet
+   - Ensures a specified number of identical Pod replicas (`DESIRED / CURRENT /
+     READY`) are running at all times.
+   - Normally created and managed automatically by a Deployment rather than
+     standalone.
+
+C. DaemonSet
+   - Guarantees exactly ONE copy of a Pod runs on EVERY Worker Node in the
+     cluster.
+   - Pod Naming Pattern: `<app>-<single-hash>` (1 random hash).
+   - Use Cases: Node-level networking (`aws-node`, `kube-proxy`), monitoring
+     (`eks-node-monitoring-agent`), identity (`eks-pod-identity-agent`), and
+     log collection agents.
+   - Live Verification: Scaling ASG from 1 node to 2 nodes automatically spun
+     up a second Pod for every DaemonSet on the new node without manual Pod
+     scaling; removing a node terminates its DaemonSet Pods immediately.
+
+D. StatefulSet
+   - Manages stateful applications (e.g., databases) requiring persistent
+     storage and stable, unique network identities.
+   - Pod Naming Pattern: Fixed ordinal suffix (`<app>-0`, `<app>-1`, `<app>-2`)
+     instead of random hashes.
+   - Scaling Rules:
+     * Scale Up   : Strictly sequential starting from `-0` (`0 -> 1 -> 2`).
+     * Scale Down : Reverse order starting from highest ordinal (`4 -> 3 -> 2`).
+     * Manual Pod Deletion: Deleting `<app>-2` recreates it with the exact same
+       identity `<app>-2`.
+
+E. Job / CronJob
+   - Job: Runs one or more Pods to complete a finite task and terminate cleanly.
+   - CronJob: Runs Jobs on a recurring schedule (similar to Linux cron).
+
+F. Ingress
+   - Manages external HTTP/HTTPS access and routing rules to internal Services.
+
+
+6. CLEAN TEARDOWN ORDER & CLOUDTRAIL VERIFICATION
+--------------------------------------------------------------------------------
+Always delete lab resources after practice to prevent ongoing AWS charges.
+Mandatory Order:
+1. Delete the Managed Node Group FIRST.
+   (AWS blocks EKS Cluster deletion if any Node Groups are still attached.)
+2. Observe Automated Cleanup Sequence:
+   - EKS calls Auto Scaling Group -> sets Desired/Min/Max capacity to 0.
+   - Kubernetes cordons nodes (`Ready,SchedulingDisabled`) -> drains Pods ->
+     nodes turn `NotReady,SchedulingDisabled`.
+   - DaemonSet Pods disappear first with their nodes; Deployment Pods move to
+     `Pending` / `Failed`.
+   - ASG terminates EC2 instances and deletes itself.
+3. Delete the EKS Cluster once the Node Group is completely removed.
+4. Verify Cleanup:
+   - Check that no Scrapers / leftover EC2 / ASG / ENIs remain.
+   - Local `kubectl` commands fail with `no such host`.
+5. Audit in AWS CloudTrail Event History:
+   - Trace the complete API chain:
+     `DeleteNodegroup` -> `DeleteAutoScalingGroup` -> `TerminateInstances` ->
+     `DeleteNetworkInterface` -> `DeleteCluster`.
+
+
+7. COMMANDS REFERENCE
+--------------------------------------------------------------------------------
+# Connect Local CLI to EKS Cluster
+aws eks update-kubeconfig --name <cluster-name>
+aws eks describe-cluster --name <cluster-name> --query "cluster.accessConfig"
+
+# Inspect Nodes & Watch Live Changes
+kubectl get nodes
+kubectl get nodes -w
+
+# Namespaces & kubens
+kubectl get namespaces
+kubectl get ns
+kubectl create ns pathnex
+kubectl config set-context --current --namespace=<namespace>
+kubens
+kubens kube-system
+kubens default
+
+# Inspect Pods Across Namespaces
+kubectl get pods
+kubectl get pods -n kube-system
+kubectl get pods -n external-dns
+kubectl get pods -A
+kubectl get pods -A -o wide
+
+# Deployments, ReplicaSets & DaemonSets
+kubectl get deployments -n kube-system
+kubectl get rs -n kube-system
+kubectl get daemonset -n kube-system
+kubectl scale deployment coredns --replicas=3 -n kube-system
+kubectl delete pod <pod-name> -n kube-system
+kubectl delete rs <replicaset-name> -n kube-system
+kubectl delete deployment <deployment-name> -n kube-system
+
+# Live Troubleshooting (Local CLI + Inside Worker EC2 Node)
+kubectl describe pod <pod-name> -n kube-system
+kubectl logs -n kube-system <aws-node-pod-name> -c aws-node --tail=50
+ssh -i <key.pem> ec2-user@<node-public-ip>
+sudo systemctl status kubelet
+sudo systemctl status nodeadm-config.service
+sudo journalctl -u nodeadm-config.service --no-pager
+sudo systemctl restart nodeadm-config.service
+sudo systemctl enable --now kubelet
+
+
+8. COMPARISON TABLES
+--------------------------------------------------------------------------------
+[Workload Controllers Comparison]
+Controller   | Pod Naming Pattern       | Scaling / Placement Rule     | Best Use Case
+-------------|--------------------------|------------------------------|-----------------------------
+Deployment   | app-<rs-hash>-<pod-hash> | Desired replicas via RS      | Stateless web apps / APIs
+ReplicaSet   | app-<rs-hash>-<pod-hash> | Maintains exact Pod count    | Managed by Deployment
+DaemonSet    | app-<single-hash>        | Strictly 1 Pod per Node      | CNI, kube-proxy, monitoring
+StatefulSet  | app-0, app-1, app-2      | Ordered up (0->N), down (N->0)| Databases, stateful services
+Job          | job-<hash>               | Runs to completion & exits   | Batch processing, migrations
+
+[Namespace Query Flags]
+Flag              | Scope Queried
+------------------|----------------------------------------------------
+(no flag)         | Currently active namespace (default: `default`)
+-n <namespace>    | Specified namespace only
+-A                | All namespaces across the entire cluster
+
+[EKS Support Lifecycle]
+Support Tier      | Duration  | Key Behavior
+------------------|-----------|------------------------------------------
+Standard Support  | 14 months | Standard pricing; auto-upgrades at EOL
+Extended Support  | 26 months | Extra AWS charges apply after 14 months
+
+
+9. QUICK REVISION / INTERVIEW Q&A
+--------------------------------------------------------------------------------
+Q1. How do you connect your local terminal to an AWS EKS cluster?
+A1. Run `aws eks update-kubeconfig --name <cluster-name>` using valid local
+    AWS credentials; it writes the cluster context into `~/.kube/config`.
+
+Q2. Why do organizations run N-1 or N-2 Kubernetes versions in Production?
+A2. To avoid early bugs in brand-new releases; Dev runs N, QA/Staging runs
+    N-1, and Production runs battle-tested N-2 within the 14-month Standard
+    Support window.
+
+Q3. Why are Kubernetes Control Plane nodes deployed in odd numbers (e.g., 3)?
+A3. To maintain Quorum (majority voting) and prevent split-brain decision
+    conflicts.
+
+Q4. An EC2 worker node launched in an EKS Node Group but is not joining the
+    cluster (or stuck in NotReady). How do you troubleshoot it?
+A4. Verify EKS Access Entries -> SSH into the node -> check `kubelet` and
+    `nodeadm-config` logs -> verify Node IAM Role policies (`ec2:DescribeInstances`,
+    `AmazonEKS_CNI_Policy`, Worker Node & ECR policies) -> inspect `aws-node`
+    Pod events and logs via `kubectl describe` and `kubectl logs`.
+
+Q5. How can you identify a Deployment Pod vs DaemonSet Pod vs StatefulSet Pod
+    just by looking at its name?
+A5. Deployment Pod has two random hashes (`app-rsHash-podHash`), DaemonSet Pod
+    has one random hash (`app-hash`), and StatefulSet Pod has a fixed numeric
+    ordinal (`app-0`, `app-1`, `app-2`).
+
+Q6. What happens if you scale down a StatefulSet from 5 to 2 replicas?
+A6. Pods terminate in strict reverse order — highest ordinal first (`-4`, `-3`,
+    `-2`), leaving `-0` and `-1` running.
+
+Q7. What is the mandatory order to delete an AWS EKS environment cleanly?
+A7. Delete all Node Groups first (so ASG drains and terminates EC2 instances),
+    then delete the EKS Cluster, and verify via CloudTrail and AWS Console.
+
+
+10. LEARNING OUTCOME
+--------------------------------------------------------------------------------
+Built a complete AWS EKS cluster manually, connected via `kubectl` and `kubens`,
+debugged real-world IAM bootstrap (`nodeadm`/`kubelet`) and CNI (`aws-node`)
+failures end-to-end, mastered Deployment/ReplicaSet/DaemonSet/StatefulSet
+behavior live, and verified safe resource teardown through AWS CloudTrail.
+================================================================================
